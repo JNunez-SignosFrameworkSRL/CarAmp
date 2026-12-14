@@ -80,4 +80,4 @@ detiene.
 ANR en 15 s, con el menú ⋮ abierto (logcat sin "ANR in"). La causa exacta de la cancelación
 durante el arranque no se reprodujo a propósito: es la explicación más probable a partir del log.
 
-Commit: pendiente.
+Commit: d91887f.

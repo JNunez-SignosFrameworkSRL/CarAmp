@@ -151,7 +151,7 @@ corazón en la app. Verificado en el teléfono (pestaña Favoritas de Música lo
 En `i18n/es.toml`, `InternetRadio` pasó de "Radio por internet" a "Internet Radio" (pedido del
 usuario); el resto de los idiomas no cambia. Verificado en la hoja Fuentes del teléfono.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-12 — Filtro por país y géneros en mosaico
 
@@ -232,7 +232,7 @@ horizontal de chips.
   "Populares en República Dominicana"; sin resultados se ofrece "Buscar en todo el mundo".
 - Pendiente: el carro.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-12 — Anterior/siguiente y carpeta siguen a la fuente que suena
 
@@ -284,4 +284,4 @@ pasados 3 s hacía `seek(0)`, que en una transmisión en vivo no hace nada.
   vuelve a Salsa (1/16).
 - Pendiente: botones atenuados con YouTube, salto de carpeta local, y el carro.
 
-Commit: pendiente.
+Commit: d91887f.

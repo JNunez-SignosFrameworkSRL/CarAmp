@@ -90,7 +90,7 @@ paleta de colores (cualquier forma con cualquiera de las 20 paletas):
   ver la pantalla. **Pendiente:** ver cada forma, el menú vertical, que mover sliders ya no cambie
   la canción y el deslizar vertical de carpeta (teléfono y carro).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-12 — Barras de volumen y brillo semitransparentes en reposo
 
@@ -115,4 +115,4 @@ dedo en la pantalla se quedan sólidas. Fuera de pantalla completa no cambia nad
 
 Verificación: compila. Pendiente verlo en el teléfono / carro.
 
-Commit: pendiente.
+Commit: d91887f.

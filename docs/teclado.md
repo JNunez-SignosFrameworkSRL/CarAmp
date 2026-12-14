@@ -151,7 +151,7 @@ buen punto de partida.
   aviso + selector aparecen al abrir CarAmp tras reinstalar.
 - Pendiente: probarlo en el carro.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — El aviso tras actualizar solo sale si el teclado de CarAmp era el predeterminado
 
@@ -179,4 +179,4 @@ La regla miraba "el teclado de CarAmp se usó alguna vez antes de la actualizaci
 
 - Teléfono: con SwiftKey elegido a propósito, actualizar CarAmp ya no muestra el aviso.
 
-Commit: pendiente.
+Commit: d91887f.

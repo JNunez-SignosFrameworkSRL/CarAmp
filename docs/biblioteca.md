@@ -57,7 +57,7 @@ cambiar con el color de acento de la app.
 - Compila e instala. El teléfono estaba bloqueado con PIN: **pendiente** ver el navegador y la
   carátula en otro color de acento.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Título y artista en una línea con desplazamiento
 
@@ -82,7 +82,7 @@ Aplica a las tres fuentes para que se vean igual:
 cortos ("Bachata", "Bachata MIX 2026") quedan quietos; el artista se desplaza aparte. Biblioteca y
 radio usan el mismo componente (compila; no revisado en pantalla).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Ajuste "Miniaturas de las listas"
 
@@ -106,4 +106,4 @@ ver más grande la imagen. "Reiniciar" también lo vuelve a ×1.
 títulos ganan ancho. Biblioteca y radio no revisadas en pantalla. A ×0.5 la etiqueta de duración
 tapa buena parte de la miniatura de YouTube.
 
-Commit: pendiente.
+Commit: d91887f.

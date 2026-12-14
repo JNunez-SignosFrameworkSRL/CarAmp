@@ -139,7 +139,7 @@ pantalla completa con imagen + espectro, y el botón de video encendido/apagado.
 - Búsqueda cancelable y sugerencias: compiladas e instaladas; el teléfono estaba bloqueado con PIN,
   **pendiente** verlas en pantalla (teléfono y carro).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-12 — Cierre "Something went horribly wrong" en el carro (Android antiguo)
 
@@ -166,7 +166,7 @@ la API 33. El teléfono la tiene; la unidad del carro no. Además el error es un
 
 **Verificación:** compila, el teléfono arranca en frío sin cierres. Pendiente confirmar en el carro.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Búsqueda con desplazamiento infinito
 
@@ -198,7 +198,7 @@ detiene cuando YouTube ya no devuelve página siguiente.
 nuevos mucho más allá de los primeros 20 (tres rondas de desplazamiento, títulos distintos en cada
 una).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Tipos de búsqueda: Videos, Canciones, Listas, Álbumes
 
@@ -241,7 +241,7 @@ escala de letra global (Ajustes) se aplica igual a todas las fuentes.
 videos y abre la de 45; Atrás vuelve a los resultados; cambiar de chip repite la búsqueda. No se
 probó Reproducir todo para no cambiar la cola del teléfono en uso.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Chips compactos, "Listas" y botón de búsqueda a la altura del campo
 
@@ -259,7 +259,7 @@ Commit: pendiente.
 **Verificación:** en el teléfono, chips "Videos · Canciones · Listas · Álbumes" más bajos; botón y
 campo de búsqueda con la misma altura.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — "Guardados" pasa a "Favoritos" con estrella
 
@@ -283,7 +283,7 @@ video de YouTube es una estrella (rellena y en color de acento si ya está en Fa
 **Verificación:** en el teléfono, la barra de YouTube muestra "Favoritos" con estrella y Ahora suena
 la estrella para el video actual.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Con el video apagado YouTube descarga solo el audio
 
@@ -309,4 +309,4 @@ audio, así se ahorran datos móviles y batería en el carro.
 reloading", abrió `c2.qti.avc.decoder` y mostró la imagen del video, sin ANR. Se probó con la
 canción en pausa; no se midió el consumo de datos ni se probó en el carro.
 
-Commit: pendiente.
+Commit: d91887f.

@@ -36,7 +36,7 @@ volver a ponerlos una vez.
 - Instalación en el teléfono con `adb install -r` sobre la versión anterior: correcta (sin
   desinstalar).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — APK para Android de 32 bits y entrada en la pantalla de inicio de la TV
 
@@ -65,4 +65,4 @@ de **32 bits** (AIDA64: "ARM de 64 bits (Modo de 32 bits)"). El APK solo traía 
   `androidx.graphics.path`, que ya venían). Instalado encima en el teléfono sin desinstalar.
 - Pendiente: instalarlo en la caja de TV.
 
-Commit: pendiente.
+Commit: d91887f.

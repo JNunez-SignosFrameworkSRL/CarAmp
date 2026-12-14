@@ -119,7 +119,7 @@ por la Wi-Fi, como el control de YouTube en la TV.
 - El anuncio NSD queda registrado (`announced as …` en logcat). Pendiente: probar con la caja de TV
   real (descubrimiento entre dos equipos, sonido por HDMI, D-pad).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — La TV muestra solo la imagen; envío automático desde el teléfono
 
@@ -170,4 +170,4 @@ Commit: pendiente.
 - El envío automático no se puede probar con un solo teléfono (no se envía a sí mismo): pendiente
   de probar con la caja real.
 
-Commit: pendiente.
+Commit: d91887f.

@@ -42,7 +42,7 @@ estilo y ancho disponible.
   la pantalla. **Pendiente:** ver un título largo de YouTube en el carro (debe quedar en 2 líneas
   más chicas) y probar el slider.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-12 — Video a todo el ancho y botones rectangulares opcionales
 
@@ -91,7 +91,7 @@ play, el más alto, fija la altura de la fila de controles y le quita alto a la 
   "Rectangular" la fila de botones debe ser más baja, con las 3 alturas distintas, y la
   imagen más grande.
 
-Commit: pendiente.
+Commit: d91887f.
 
 Ajuste posterior (mismo día): los textos pasaron a "Formato de los Botones" con las opciones
 "Circular" / "Rectangular" (y equivalentes en los otros 8 idiomas; en inglés "Button format").
@@ -111,7 +111,7 @@ redondo en la esquina superior derecha del video. Se quitó el del video
 `VideoSurface`); el de la barra superior (`NowPlayingFullscreenButton`) ya abre el video a
 pantalla completa. Verificado en el teléfono: con un video de YouTube solo queda el de la barra.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-12 — Barras de volumen / brillo alineadas y márgenes para título y botones
 
@@ -158,7 +158,7 @@ con `offset` + `height`. Al salir de Now Playing se limpian. Los márgenes salen
   barra de progreso, y el título, el artista y los 5 botones quedan entre ellas sin taparse.
   Pendiente: verlo en el carro.
 
-Commit: pendiente.
+Commit: d91887f.
 
 Ajuste posterior (mismo día), a pedido del usuario:
 
@@ -182,7 +182,7 @@ emisora cambian de género y con YouTube quedan atenuados (alfa `DISABLED_BUTTON
 deshabilitados (`NowPlayingControlButton(enabled)` en `ui/view/nowPlaying/BodyContent.kt`). Detalle
 completo en `radio.md` → "Anterior/siguiente y carpeta siguen a la fuente que suena".
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Título y artista en una línea con desplazamiento
 
@@ -207,7 +207,7 @@ caber en 2 líneas": el slider de tamaño del título se mantiene.
 fijo en una línea. El desplazamiento de un título largo no se vio en esta pantalla (es el mismo
 `MarqueeText` ya probado en las listas de YouTube).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Botón rápido de video y cabecera en una línea
 
@@ -236,7 +236,7 @@ video; el audio sigue sonando.
 apagado (se ve la miniatura) y en color con el video encendido (se ve el video). La cabecera queda
 en una línea y se desplaza. No se vio en pantalla la miniatura entera con el video apagado.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Botón de visualización en ciclo y menú desplegable ⋮
 
@@ -273,7 +273,7 @@ Video (Espectro mostró la miniatura entera con el espectro encima; Solo imagen,
 El menú ⋮ se abre con las opciones y la marca en el modo actual. No se probó con una canción local
 sin video ni en el carro.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Barras de volumen y brillo casi invisibles en reposo
 
@@ -296,4 +296,4 @@ versión: 3 s y 15 %; se cambió a 10 s y 20 % porque 3 s era muy poco.
 **Verificación:** en el teléfono, a los 7 s de abrir Ahora suena las barras siguen enteras y a los
 13 s ya están al 20 %. No se probó en el carro.
 
-Commit: pendiente.
+Commit: d91887f.

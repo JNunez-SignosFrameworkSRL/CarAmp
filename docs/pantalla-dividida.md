@@ -40,4 +40,4 @@ Pendiente: no hay toolchain de Android en esta máquina, no se compiló ni se pr
 con split 50/50 (botones completos y tocables, sin carátula), con split más alto (layout vertical sin
 cambios) y en pantalla completa.
 
-Commit: pendiente.
+Commit: d91887f.

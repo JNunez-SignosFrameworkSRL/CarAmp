@@ -170,7 +170,7 @@ demasiado grandes y "Radio por internet" se cortaba como "Radio por...". En `Sou
 nombre de cada fuente de `titleLarge` a `titleMedium` (hasta 2 líneas) y la etiqueta
 "Próximamente" de `labelLarge` a `labelMedium`. Verificado en el teléfono.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-12 — Radio por internet habilitada, Vimeo eliminado
 
@@ -179,7 +179,7 @@ real con sus pestañas **Explorar**, **Recientes** y **Favoritas** en la barra i
 elegida se recuerda en `radio_last_page`). **Vimeo se eliminó** de la hoja y su texto (`Vimeo`) de
 los 9 idiomas y de `.phrasey/schema.toml`. Detalle completo en [radio.md](radio.md).
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Botón "Nav": Waze o Google Maps
 
@@ -206,7 +206,7 @@ aparece.
 Google Maps con sus íconos. No se abrió ninguna de las dos desde el menú (habría dividido la
 pantalla del teléfono) ni se probó en el carro.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Menos pestañas por defecto en Música local, en otro orden
 
@@ -231,7 +231,7 @@ pestañas (tocar la pestaña activa, o Configuración → Inicio).
 pestaña recordada apagada, Inicio pasó solo a Canciones. En el teléfono los nombres largos se
 cortan ("Carpet…", "Cancio…"); en el carro hay más ancho. No se probó en el carro.
 
-Commit: pendiente.
+Commit: d91887f.
 
 ## 2026-12-13 — Nombres de las pestañas sin "…" en el teléfono
 
@@ -250,4 +250,4 @@ ven completos y del mismo tamaño. Si alguno no cabe ni al 60 %, recién ahí se
 "Favoritas" y "Nav" completos y del mismo tamaño. En el carro, con más ancho, quedan al 100 %
 (no probado allí).
 
-Commit: pendiente.
+Commit: d91887f.
