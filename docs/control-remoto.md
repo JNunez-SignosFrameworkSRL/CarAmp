@@ -328,7 +328,7 @@ una segunda pantalla: nunca abre un reproductor propio.
 - Con la caja real (2026-12-14): el teléfono vinculado muestra "En la TV: …" con la cola de la TV
   (20 videos) y la maneja; la TV reproduce a pantalla completa (ver la entrada del 2026-12-14).
 
-Commit: pendiente.
+Commit: 79c4767.
 
 ## 2026-12-14 — La TV muestra solo la imagen al vincular; video más fluido
 
@@ -392,4 +392,4 @@ así que la TV nunca pasaba a pantalla completa.
 - Confirmado por el usuario en la caja real (2026-12-14): al vincular, la TV pasa sola al video a
   pantalla completa sin controles, y el video corre fluido.
 
-Commit: pendiente.
+Commit: 79c4767.
