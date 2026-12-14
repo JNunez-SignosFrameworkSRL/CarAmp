@@ -265,7 +265,7 @@ identifica por el par (fuente, pestaña), porque YouTube y SoundCloud comparten 
   `ui/view/Home.kt`, `services/Settings.kt`.
 - Detalle de la fuente en [soundcloud.md](soundcloud.md).
 
-Commit: pendiente.
+Commit: e75696a.
 
 ## 2026-12-13 — Ajuste "Navegación" (mostrar Nav y elegir app)
 
@@ -297,4 +297,4 @@ funciona y apagar luego Google Maps se rechaza; apagar "Mostrar" quita Nav de la
 encenderlo lo vuelve a poner. No se tocó Nav con una sola app para no abrir Maps en el teléfono;
 falta confirmarlo en el carro.
 
-Commit: pendiente.
+Commit: e75696a.

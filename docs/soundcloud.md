@@ -90,4 +90,4 @@ Teléfono (SM-S938B), 2026-12-13:
   sin cifrar), relacionadas, listas y "New & hot".
 - No probado: en el carro, envío a la TV, abrir una lista de SoundCloud en el teléfono.
 
-Commit: pendiente.
+Commit: e75696a.

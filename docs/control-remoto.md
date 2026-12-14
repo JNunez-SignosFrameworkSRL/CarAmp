@@ -198,4 +198,4 @@ Al volver a encenderlo, los demás ajustes quedan como estaban (no se borran).
 **Verificación (teléfono):** apagado oculta los demás ajustes y quita "Reproducir en TV" del ⋮ sin
 dejar separador suelto; encendido los vuelve a mostrar.
 
-Commit: pendiente.
+Commit: e75696a.

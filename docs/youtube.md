@@ -324,7 +324,7 @@ conservan. Detalle en [soundcloud.md](soundcloud.md).
 - Cambio de comportamiento: al encender el video, una canción de YouTube que no tiene stream de
   video ya no se recarga para nada (`videoAvailable` en `NewPipeEngine`).
 
-Commit: pendiente.
+Commit: e75696a.
 
 ## 2026-12-13 — Duraciones de una hora o más como "1h33"
 
@@ -333,4 +333,4 @@ En las filas de resultados, una duración de una hora o más se muestra como "1h
 líneas. Se hizo por las portadas cuadradas de SoundCloud ([soundcloud.md](soundcloud.md)), pero
 aplica igual a YouTube.
 
-Commit: pendiente.
+Commit: e75696a.
