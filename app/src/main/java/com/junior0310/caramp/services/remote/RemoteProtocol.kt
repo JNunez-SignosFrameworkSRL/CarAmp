@@ -1,5 +1,6 @@
 package com.junior0310.caramp.services.remote
 
+import com.junior0310.caramp.Core
 import com.junior0310.caramp.services.stations.Stations
 import com.junior0310.caramp.services.youtube.NewPipeSource
 import kotlinx.serialization.Serializable
@@ -14,6 +15,8 @@ import kotlinx.serialization.json.Json
 //   GET  /state                -> RemoteState
 //   POST /cmd   RemoteCommand  -> RemoteState
 //   POST /play  RemotePlay     -> RemoteState
+//   GET  /queue                -> RemoteQueue (what the box has queued, to mirror it on the phone)
+//   POST /queue RemotePlay     -> RemoteState (replace the queue; the song playing keeps playing)
 //   GET  /art?s=<songId>&t=<token> -> the artwork (image bytes or a redirect)
 //
 // Every call but /info and /pair* needs the token in the X-CarAmp-Token header (or t= for /art).
@@ -63,6 +66,9 @@ data class RemoteCommand(val action: String, val value: Double = 0.0) {
         const val FOLDER_NEXT = "folder_next"
         const val SEEK = "seek"
         const val VOLUME = "volume"
+        // BigCar: explicit play / pause (TOGGLE can't say which one the phone means).
+        const val PLAY = "play"
+        const val PAUSE = "pause"
     }
 }
 
@@ -75,3 +81,19 @@ data class RemoteItem(
 
 @Serializable
 data class RemotePlay(val items: List<RemoteItem>, val index: Int, val positionMs: Long = 0)
+
+/** The box's queue, one entry per queue item; null where it can't travel (a file on the box). */
+@Serializable
+data class RemoteQueue(val items: List<RemoteItem?>, val index: Int)
+
+// BigCar: what a queue item looks like on the wire: a YouTube video or SoundCloud track (its stored
+// metadata) or a radio station. Null for a local file, which only exists on its own device.
+fun Core.remoteItemOf(songId: String): RemoteItem? = when {
+    newPipeSourceOf(songId) != null -> newPipeSourceOf(songId)?.storedVideoOf(songId)?.let { RemoteItem(video = it) }
+    Stations.isStationId(songId) -> stations.getStation(songId)?.let { RemoteItem(station = it) }
+    else -> null
+}
+
+/** Registers an item that arrived from the other device and returns its song id here. */
+fun Core.adoptRemoteItem(item: RemoteItem): String? =
+    item.video?.let { youtube.adopt(it) ?: soundcloud.adopt(it) } ?: item.station?.let { stations.adopt(it) }

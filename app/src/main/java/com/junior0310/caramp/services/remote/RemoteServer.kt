@@ -10,6 +10,7 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -217,7 +218,7 @@ class RemoteServer(private val core: Core) {
                     return
                 }
                 when (key) {
-                    "GET /state" -> respondJson(out, json.encodeToString(onMain { state() }))
+                    "GET /state" -> respondJson(out, json.encodeToString(onMain { linkPolled(); state() }))
                     "POST /cmd" -> {
                         val command = json.decodeFromString<RemoteCommand>(request.body)
                         respondJson(out, json.encodeToString(onMain { execute(command); state() }))
@@ -226,6 +227,13 @@ class RemoteServer(private val core: Core) {
                     "POST /play" -> {
                         val play = json.decodeFromString<RemotePlay>(request.body)
                         respondJson(out, json.encodeToString(onMain { play(play); state() }))
+                    }
+
+                    // BigCar: the phone mirrors the box's queue, and keeps it in step with its own.
+                    "GET /queue" -> respondJson(out, json.encodeToString(onMain { queue() }))
+                    "POST /queue" -> {
+                        val play = json.decodeFromString<RemotePlay>(request.body)
+                        respondJson(out, json.encodeToString(onMain { syncQueue(play); state() }))
                     }
 
                     "GET /art" -> artwork(request.query["s"], out)
@@ -405,22 +413,41 @@ class RemoteServer(private val core: Core) {
             RemoteCommand.NEXT -> radio.shorty.skip()
             RemoteCommand.FOLDER_PREVIOUS -> if (radio.canJumpToPreviousFolder()) radio.jumpToPreviousFolder()
             RemoteCommand.FOLDER_NEXT -> if (radio.canJumpToNextFolder()) radio.jumpToNextFolder()
+            RemoteCommand.PLAY -> when {
+                radio.hasPlayer -> if (!radio.isPlaying) radio.resume()
+                !radio.queue.isEmpty() -> radio.play(
+                    Radio.PlayOptions(index = radio.queue.currentSongIndex.coerceAtLeast(0))
+                )
+
+                else -> {}
+            }
+
+            RemoteCommand.PAUSE -> radio.pause()
             RemoteCommand.SEEK -> radio.seek(command.value.toLong().coerceAtLeast(0L))
             RemoteCommand.VOLUME -> radio.setAppVolume(command.value.toFloat())
         }
     }
 
-    private fun startPresenting() {
-        if (_presenting.value) return
+    // BigCar: a phone in controller mode reads /state every second. The first read after a gap is a
+    // new link: the TV goes to the picture (fullscreen video / spectrum) even when the phone sends no
+    // /play (it only mirrors what already plays here). Later reads don't restart it, so leaving
+    // fullscreen on the TV itself still holds until the next link or command.
+    private var lastStateAt = 0L
+
+    private fun linkPolled() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastStateAt > LINK_GAP_MS) startPresenting(force = true)
+        lastStateAt = now
+    }
+
+    private fun startPresenting(force: Boolean = false) {
+        if (_presenting.value && !force) return
         _presenting.value = true
         core.radio.queue.currentSongId?.let { _opened.tryEmit(it) }
     }
 
     private fun play(play: RemotePlay) {
-        val ids = play.items.mapNotNull { item ->
-            item.video?.let { core.youtube.adopt(it) ?: core.soundcloud.adopt(it) }
-                ?: item.station?.let { core.stations.adopt(it) }
-        }
+        val ids = play.items.mapNotNull { core.adoptRemoteItem(it) }
         if (ids.isEmpty()) return
         _presenting.value = true
         val index = play.index.coerceIn(ids.indices)
@@ -432,6 +459,29 @@ class RemoteServer(private val core: Core) {
             ),
         )
         _opened.tryEmit(ids[index])
+    }
+
+    // BigCar: the queue as the phone needs it to mirror this box (null = a local file of the box).
+    private fun queue() = RemoteQueue(
+        items = core.radio.queue.currentQueue.toList().map { core.remoteItemOf(it) },
+        index = core.radio.queue.currentSongIndex,
+    )
+
+    // BigCar: the phone changed its queue (added, removed, reordered). When the song that plays here
+    // is still the current one, only the queue around it is replaced, so it keeps playing without a
+    // restart; otherwise it is a normal play.
+    private fun syncQueue(play: RemotePlay) {
+        val ids = play.items.mapNotNull { core.adoptRemoteItem(it) }
+        if (ids.isEmpty()) return
+        val index = play.index.coerceIn(ids.indices)
+        val radio = core.radio
+        if (!radio.hasPlayer || radio.queue.currentSongId != ids[index]) {
+            play(play)
+            return
+        }
+        radio.queue.reset()
+        radio.queue.add(ids)
+        radio.queue.currentSongIndex = index
     }
 
     private fun artwork(songId: String?, out: OutputStream) {
@@ -476,6 +526,8 @@ class RemoteServer(private val core: Core) {
         private const val LOG_TAG = "CarAmpRemote"
         private const val SOCKET_TIMEOUT_MS = 10_000
         private const val MAIN_TIMEOUT_MS = 5_000L
+        // BigCar: no /state read for this long = the phone left; the next read is a new link.
+        private const val LINK_GAP_MS = 10_000L
         private const val MAX_BODY_BYTES = 1_000_000
         private const val MAX_LINE_BYTES = 8_192
         private const val MAX_TOKENS = 20

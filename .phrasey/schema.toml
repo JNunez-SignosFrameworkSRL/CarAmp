@@ -1357,3 +1357,20 @@ name = "NavNoneInstalled"
 # BigCar: remote control main switch.
 [[keys]]
 name = "RemoteControlEnable"
+
+# BigCar: remote controller mode (phone drives the TV box).
+[[keys]]
+name = "RemoteOnTvX"
+parameters = ["x"]
+
+[[keys]]
+name = "RemoteLocalBlocked"
+
+[[keys]]
+name = "RemoteLost"
+
+[[keys]]
+name = "RemoteContinueHere"
+
+[[keys]]
+name = "RemoteCastingHint"

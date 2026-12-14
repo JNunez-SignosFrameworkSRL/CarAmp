@@ -4,15 +4,20 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.widget.Toast
 import com.junior0310.caramp.Core
 import com.junior0310.caramp.services.radio.Radio
+import com.junior0310.caramp.services.radio.RadioPlayer
 import com.junior0310.caramp.services.stations.Stations
-import com.junior0310.caramp.services.youtube.YouTube
 import com.junior0310.caramp.utils.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -43,7 +48,6 @@ class RemoteClient(private val core: Core) {
     }
 
     enum class ConnectResult { Connected, NeedsCode, WrongCode, Unreachable }
-    enum class SendResult { Sent, Unsupported, Unreachable }
 
     private val json = RemoteProtocol.json
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -52,6 +56,7 @@ class RemoteClient(private val core: Core) {
         .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
         .build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
+    private val main = Handler(Looper.getMainLooper())
 
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
     val devices = _devices.asStateFlow()
@@ -71,34 +76,359 @@ class RemoteClient(private val core: Core) {
             }
         }
 
-    // BigCar: while linked to a box, whatever starts (or resumes) playing here and can travel
-    // (a YouTube video or a radio station) is sent to the box at once and paused here, with no
-    // Send tap. Local files keep playing on the phone. A new start cancels a send still in flight.
-    private var autoSendJob: Job? = null
+    // --- Controller mode ---------------------------------------------------------------------
+    //
+    // BigCar: while linked to a box this phone is only its controller, like a search console for a
+    // second screen: it never opens a local player. Radio asks [isCasting] and, when true, sends
+    // what would play here to the box (castQueue / castCommand / castVolume) and reads the playing
+    // state, position and volume from the box (boxPlaying / boxPosition). The box's state is polled
+    // every second and mirrored into the phone's queue index, so Now Playing, the notification and
+    // the queue follow what the TV plays. Local files can't travel: they are refused with a message.
+
+    private val _casting = MutableStateFlow(false)
+    val casting = _casting.asStateFlow()
+    val isCasting get() = _casting.value
+
+    /** Whether the box has something loaded (Radio.hasPlayer while casting). */
+    var boxLoaded = false
+        private set
+    private var stateAt = 0L
+    // Box queue index -> phone queue index of the same item (local files are not sent).
+    private var castIndices: List<Int> = emptyList()
+    // The song ids the box got last: a queue sync with the same list is skipped (a new queue fires
+    // "modified" right after its own play; sending it again could restart a stream still loading).
+    private var sentIds: List<String> = emptyList()
+    private var mirroring = false
+    private var adoptTriedFor: String? = null
+    private var pollJob: Job? = null
+    private var castJob: Job? = null
+    private var syncJob: Job? = null
+    private var volumeJob: Job? = null
+    @Volatile
+    private var pendingVolume: Float? = null
+    // After leaving or losing the box: where the current song continues on the phone.
+    private var handoffSongId: String? = null
+    private var handoffPositionMs = 0L
+
+    val boxPlaying get() = _state.value?.playing == true
+    private var expectPlaying: Boolean? = null
+    private var expectUntil = 0L
+
+    private fun expect(playing: Boolean, forMs: Long) {
+        expectPlaying = playing
+        expectUntil = SystemClock.elapsedRealtime() + forMs
+    }
+
+    /** The box's position now: the last one read plus the time since, while it plays. */
+    fun boxPosition(): RadioPlayer.PlaybackPosition {
+        val state = _state.value ?: return RadioPlayer.PlaybackPosition.zero
+        val elapsed = if (state.playing && !state.live) SystemClock.elapsedRealtime() - stateAt else 0L
+        val played = state.positionMs + elapsed
+        return RadioPlayer.PlaybackPosition(
+            if (state.durationMs > 0) played.coerceAtMost(state.durationMs) else played,
+            state.durationMs,
+        )
+    }
 
     init {
         core.radio.onUpdate.subscribe { event ->
-            if (event == Radio.Events.Player.Started || event == Radio.Events.Player.Resumed) {
-                autoSend()
+            // The phone's queue changed (added, removed, moved, shuffled): the box gets it too.
+            if (event == Radio.Events.Queue.Modified && isCasting && boxLoaded && !mirroring) scheduleSync()
+        }
+    }
+
+    private fun startCasting() {
+        if (_casting.value || !core.settings.remoteControl.value) return
+        val device = _connected.value ?: return
+        // Never to itself (the same device acting as box and remote would loop).
+        if (device.id == core.settings.remoteDeviceId.value) return
+        val radio = core.radio
+        val wasPlaying = radio.isPlaying
+        val position = radio.currentPlaybackPosition?.played ?: 0L
+        val index = radio.queue.currentSongIndex
+        val songId = radio.queue.currentSongId
+        _casting.value = true
+        adoptTriedFor = null
+        radio.releaseLocalPlayer()
+        when {
+            // What plays here goes on in the TV, at the same second for a video.
+            wasPlaying && songId != null && core.remoteItemOf(songId) != null ->
+                castQueue(index, if (Stations.isStationId(songId)) 0L else position)
+
+            else -> {
+                if (wasPlaying) notifyLocalBlocked()
+                // Whatever the TV plays shows here (its queue is adopted on the first poll).
+                boxLoaded = _state.value?.songId != null
+                radio.onUpdate.dispatch(Radio.Events.Player.Paused)
+            }
+        }
+        pollJob?.cancel()
+        pollJob = scope.launch { poll() }
+    }
+
+    private fun stopCasting() {
+        if (!_casting.value) return
+        val songId = core.radio.queue.currentSongId
+        if (songId != null && _state.value?.songId == songId && _state.value?.live != true) {
+            handoffSongId = songId
+            handoffPositionMs = boxPosition().played
+        }
+        pollJob?.cancel()
+        castJob?.cancel()
+        syncJob?.cancel()
+        _casting.value = false
+        boxLoaded = false
+        castIndices = emptyList()
+        core.radio.onUpdate.dispatch(Radio.Events.Player.Paused)
+    }
+
+    /** Radio.stop in controller mode: a new queue follows, and its first play is sent to the box. */
+    fun forgetBoxLoaded() {
+        boxLoaded = false
+        syncJob?.cancel()
+    }
+
+    /** Where the current song continues on the phone after leaving the box (ms), once. */
+    fun takeHandoff(songId: String?): Long? {
+        val at = handoffPositionMs.takeIf { songId != null && songId == handoffSongId && it > 0 }
+        handoffSongId = null
+        handoffPositionMs = 0L
+        return at
+    }
+
+    private suspend fun poll() {
+        var failures = 0
+        while (_casting.value) {
+            val device = _connected.value ?: return
+            try {
+                val body = get(device, "/state", tokenOf(device))
+                if (body == null) {
+                    // The box forgot this phone.
+                    withContext(Dispatchers.Main) { lost() }
+                    return
+                }
+                failures = 0
+                val state = json.decodeFromString<RemoteState>(body)
+                withContext(Dispatchers.Main) { accept(state) }
+            } catch (err: IOException) {
+                if (++failures >= LOST_AFTER_FAILURES) {
+                    withContext(Dispatchers.Main) { lost() }
+                    return
+                }
+            } catch (err: Exception) {
+                Logger.warn(TAG, "bad state", err)
+            }
+            delay(POLL_MS)
+        }
+    }
+
+    // Main thread: takes a state read from the box and mirrors it into the phone's player events.
+    private fun accept(read: RemoteState) {
+        val old = _state.value
+        // A pause still fading out on the TV, or a video still loading, reads as the opposite of
+        // what was just asked for: keep what was asked for a moment, so the button doesn't flicker.
+        val state = expectPlaying?.takeIf { SystemClock.elapsedRealtime() < expectUntil && it != read.playing }
+            ?.let { read.copy(playing = it) } ?: read
+        _state.value = state
+        stateAt = SystemClock.elapsedRealtime()
+        if (!_casting.value) return
+        val radio = core.radio
+        boxLoaded = state.songId != null
+        state.songId?.let { songId ->
+            val index = castIndices.getOrNull(state.queueIndex)?.takeIf { radio.queue.getSongIdAt(it) == songId }
+                ?: radio.queue.currentQueue.indexOf(songId).takeIf { it >= 0 }
+            when {
+                index == null -> if (adoptTriedFor != songId) {
+                    adoptTriedFor = songId
+                    scope.launch { mirrorBoxQueue() }
+                }
+
+                index != radio.queue.currentSongIndex -> radio.queue.currentSongIndex = index
+            }
+            if (old?.songId != songId) radio.onUpdate.dispatch(Radio.Events.Player.Staged)
+        }
+        if (old?.playing != state.playing) {
+            radio.onUpdate.dispatch(if (state.playing) Radio.Events.Player.Resumed else Radio.Events.Player.Paused)
+        }
+        radio.onPlaybackPositionUpdate.dispatch(boxPosition())
+    }
+
+    /** The box plays something this phone doesn't have queued: take the box's queue as the phone's. */
+    private suspend fun mirrorBoxQueue() {
+        val device = _connected.value ?: return
+        val boxQueue = try {
+            get(device, "/queue", tokenOf(device))?.let { json.decodeFromString<RemoteQueue>(it) }
+        } catch (err: Exception) {
+            Logger.warn(TAG, "queue read failed", err)
+            null
+        } ?: return
+        withContext(Dispatchers.Main) {
+            if (!_casting.value) return@withContext
+            val ids = boxQueue.items.map { item -> item?.let { core.adoptRemoteItem(it) } }
+            val phoneIds = ids.filterNotNull()
+            if (phoneIds.isEmpty()) return@withContext
+            var next = 0
+            castIndices = ids.map { if (it != null) next++ else -1 }
+            sentIds = phoneIds
+            val radio = core.radio
+            boxLoaded = true
+            mirroring = true
+            try {
+                radio.queue.reset()
+                radio.queue.add(phoneIds)
+                castIndices.getOrNull(boxQueue.index)?.takeIf { it >= 0 }?.let { radio.queue.currentSongIndex = it }
+            } finally {
+                mirroring = false
+            }
+            radio.onUpdate.dispatch(Radio.Events.Player.Staged)
+        }
+    }
+
+    // What the phone's queue looks like to the box: the items that can travel, and where.
+    private fun boxQueueOf(phoneIndex: Int, positionMs: Long): RemotePlay? {
+        val queue = core.radio.queue.currentQueue.toList()
+        val items = queue.mapIndexedNotNull { i, id -> core.remoteItemOf(id)?.let { i to it } }
+        val at = items.indexOfFirst { it.first == phoneIndex }
+        if (at < 0) return null
+        castIndices = items.map { it.first }
+        sentIds = items.map { queue[it.first] }
+        return RemotePlay(items.map { it.second }, at, positionMs)
+    }
+
+    /** Main thread: plays the phone's queue on the box from [phoneIndex]. False for a local file. */
+    fun castQueue(phoneIndex: Int, positionMs: Long): Boolean {
+        val device = _connected.value ?: return false
+        val play = boxQueueOf(phoneIndex, positionMs) ?: return false
+        val songId = core.radio.queue.getSongIdAt(phoneIndex)
+        boxLoaded = true
+        syncJob?.cancel()
+        expect(true, EXPECT_START_MS)
+        // Shown at once; the next poll brings the box's real state.
+        _state.update { (it ?: RemoteState()).copy(songId = songId, playing = true, positionMs = positionMs, durationMs = 0L, queueIndex = play.index) }
+        stateAt = SystemClock.elapsedRealtime()
+        // BigCar: the optimistic "playing" above means the box's reply changes nothing, so accept()
+        // would never announce it; announce it here, or the notification stays paused.
+        core.radio.onUpdate.dispatch(Radio.Events.Player.Resumed)
+        core.radio.onPlaybackPositionUpdate.dispatch(boxPosition())
+        castJob?.cancel()
+        castJob = scope.launch {
+            try {
+                post(device, "/play", json.encodeToString(play), tokenOf(device))
+                    ?.let { body -> json.decodeFromString<RemoteState>(body).let { withContext(Dispatchers.Main) { accept(it) } } }
+            } catch (err: IOException) {
+                Logger.warn(TAG, "cast failed", err)
+            }
+        }
+        return true
+    }
+
+    private fun scheduleSync() {
+        syncJob?.cancel()
+        syncJob = scope.launch {
+            delay(SYNC_DELAY_MS)
+            val device = _connected.value ?: return@launch
+            val play = withContext(Dispatchers.Main) {
+                val before = sentIds
+                boxQueueOf(core.radio.queue.currentSongIndex, 0L)?.takeIf { sentIds != before }
+            } ?: return@launch
+            try {
+                post(device, "/queue", json.encodeToString(play), tokenOf(device))
+            } catch (err: IOException) {
+                Logger.warn(TAG, "queue sync failed", err)
             }
         }
     }
 
-    private fun autoSend() {
-        if (!core.settings.remoteControl.value) return
-        val device = _connected.value ?: return
-        // Never to itself (the same device acting as box and remote would loop).
-        if (device.id == core.settings.remoteDeviceId.value) return
-        autoSendJob?.cancel()
-        autoSendJob = scope.launch(Dispatchers.Main) {
-            val songId = core.radio.queue.getSongIdAt(core.radio.queue.currentSongIndex)
-            if (!canSendCurrent(songId)) return@launch
-            // Silence the phone right away; the box takes over.
-            if (core.radio.isPlaying) core.radio.pauseInstant()
-            if (sendCurrent() == SendResult.Unreachable) {
-                // The box is gone: unlink and play here instead.
-                disconnect()
-                core.radio.resume()
+    /** Main thread: a transport command for the box, shown at once and sent in the background. */
+    fun castCommand(action: String, value: Double = 0.0) {
+        val radio = core.radio
+        when (action) {
+            RemoteCommand.PLAY -> {
+                expect(true, EXPECT_COMMAND_MS)
+                _state.update { it?.copy(playing = true) }
+                stateAt = SystemClock.elapsedRealtime()
+                radio.onUpdate.dispatch(Radio.Events.Player.Resumed)
+            }
+
+            RemoteCommand.PAUSE -> {
+                val at = boxPosition().played
+                expect(false, EXPECT_COMMAND_MS)
+                _state.update { it?.copy(playing = false, positionMs = at) }
+                stateAt = SystemClock.elapsedRealtime()
+                radio.onUpdate.dispatch(Radio.Events.Player.Paused)
+            }
+
+            RemoteCommand.SEEK -> {
+                _state.update { it?.copy(positionMs = value.toLong()) }
+                stateAt = SystemClock.elapsedRealtime()
+                radio.onUpdate.dispatch(Radio.Events.Player.Seeked)
+                radio.onPlaybackPositionUpdate.dispatch(boxPosition())
+            }
+        }
+        scope.launch { command(action, value) }
+    }
+
+    /** The box's volume (0..1), sent conflated: dragging the bar sends only the latest value. */
+    fun castVolume(volume: Float) {
+        _state.update { it?.copy(volume = volume) }
+        pendingVolume = volume
+        if (volumeJob?.isActive == true) return
+        volumeJob = scope.launch {
+            while (true) {
+                val next = pendingVolume ?: break
+                pendingVolume = null
+                command(RemoteCommand.VOLUME, next.toDouble())
+            }
+        }
+    }
+
+    /**
+     * Leaves the box: pauses it and unlinks. [continueHere] then plays the same song on the phone
+     * from where the TV was.
+     */
+    suspend fun leave(continueHere: Boolean) {
+        command(RemoteCommand.PAUSE)
+        withContext(Dispatchers.Main) {
+            disconnect(forget = true)
+            if (continueHere) {
+                val radio = core.radio
+                val index = radio.queue.currentSongIndex
+                if (index >= 0) {
+                    radio.play(Radio.PlayOptions(index = index, startPosition = takeHandoff(radio.queue.currentSongId)))
+                }
+            }
+        }
+    }
+
+    // The box stopped answering: unlink (it reconnects at the next start) and stay silent here.
+    private fun lost() {
+        disconnect()
+        notify(core.t.RemoteLost)
+    }
+
+    fun notifyLocalBlocked() = notify(core.t.RemoteLocalBlocked)
+
+    private fun notify(text: String) {
+        main.post { Toast.makeText(core.applicationContext, text, Toast.LENGTH_LONG).show() }
+    }
+
+    /** At app start: links again to the last box, only if it still knows this phone (no pairing). */
+    fun reconnectQuietly() {
+        if (!core.settings.remoteControl.value || _connected.value != null) return
+        val device = lastDevice ?: return
+        if (tokenOf(device) == null) return
+        scope.launch {
+            try {
+                val body = get(device, "/state", tokenOf(device)) ?: return@launch
+                val state = json.decodeFromString<RemoteState>(body)
+                withContext(Dispatchers.Main) {
+                    if (_connected.value != null) return@withContext
+                    _state.value = state
+                    stateAt = SystemClock.elapsedRealtime()
+                    setConnected(device)
+                }
+            } catch (err: Exception) {
+                Logger.warn(TAG, "box not around", err)
             }
         }
     }
@@ -263,10 +593,13 @@ class RemoteClient(private val core: Core) {
     private fun setConnected(device: Device) {
         _connected.value = device
         core.settings.remoteLastDevice.setValue(json.encodeToString(device))
+        // BigCar: linked = this phone becomes the box's controller (main thread: Radio state).
+        main.post { startCasting() }
     }
 
     /** [forget] = the user tapped Disconnect: no automatic reconnect to that box next time. */
     fun disconnect(forget: Boolean = false) {
+        if (Looper.myLooper() == Looper.getMainLooper()) stopCasting() else main.post { stopCasting() }
         _connected.value = null
         _state.value = null
         if (forget) core.settings.remoteLastDevice.setValue(null)
@@ -295,62 +628,15 @@ class RemoteClient(private val core: Core) {
         try {
             val body = post(device, "/cmd", json.encodeToString(RemoteCommand(action, value)), tokenOf(device))
                 ?: return@withContext false
-            _state.value = json.decodeFromString<RemoteState>(body)
+            val state = json.decodeFromString<RemoteState>(body)
+            // BigCar: in controller mode every state goes through accept (it mirrors it into Radio).
+            if (_casting.value) withContext(Dispatchers.Main) { accept(state) } else _state.value = state
             true
         } catch (err: IOException) {
             Logger.warn(TAG, "command $action failed", err)
             false
         }
     }
-
-    /**
-     * Sends this phone's queue to the box and plays it there from the current song (at the same
-     * second for a video), then pauses it here. Only YouTube videos and radio stations travel: a
-     * local file lives on the phone.
-     */
-    suspend fun sendCurrent(): SendResult {
-        val device = _connected.value ?: return SendResult.Unreachable
-        val play = withContext(Dispatchers.Main) {
-            val queue = core.radio.queue.currentQueue.toList()
-            val current = core.radio.queue.currentSongIndex
-            val items = queue.mapIndexedNotNull { index, id -> itemOf(id)?.let { index to it } }
-            val at = items.indexOfFirst { it.first == current }
-            if (at < 0) return@withContext null
-            val currentId = queue[current]
-            val position = if (core.newPipeSourceOf(currentId) != null) {
-                core.radio.currentPlaybackPosition?.played ?: 0L
-            } else {
-                0L
-            }
-            RemotePlay(items.map { it.second }, at, position)
-        } ?: return SendResult.Unsupported
-        val sent = withContext(Dispatchers.IO) {
-            try {
-                post(device, "/play", json.encodeToString(play), tokenOf(device))
-                    ?.let { _state.value = json.decodeFromString<RemoteState>(it) } != null
-            } catch (err: IOException) {
-                Logger.warn(TAG, "send failed", err)
-                false
-            }
-        }
-        if (!sent) return SendResult.Unreachable
-        withContext(Dispatchers.Main) {
-            if (core.radio.isPlaying) core.radio.pause()
-        }
-        return SendResult.Sent
-    }
-
-    private fun itemOf(songId: String): RemoteItem? = when {
-        // BigCar: SoundCloud tracks travel the same way as YouTube videos.
-        core.newPipeSourceOf(songId) != null ->
-            core.newPipeSourceOf(songId)?.storedVideoOf(songId)?.let { RemoteItem(video = it) }
-        Stations.isStationId(songId) -> core.stations.getStation(songId)?.let { RemoteItem(station = it) }
-        else -> null
-    }
-
-    /** Whether what plays here right now can be sent to a box. */
-    fun canSendCurrent(songId: String?): Boolean =
-        songId != null && (core.newPipeSourceOf(songId) != null || Stations.isStationId(songId))
 
     fun artworkUrl(state: RemoteState): String? {
         val device = _connected.value ?: return null
@@ -388,5 +674,14 @@ class RemoteClient(private val core: Core) {
         private const val TAG = "RemoteClient"
         private const val CONNECT_TIMEOUT_S = 3L
         private const val READ_TIMEOUT_S = 8L
+        // BigCar: controller mode. The box's state is read every POLL_MS; after LOST_AFTER_FAILURES
+        // reads in a row fail, the box counts as gone. Queue edits reach the box SYNC_DELAY_MS later
+        // (a burst of edits becomes one sync).
+        private const val POLL_MS = 1000L
+        private const val LOST_AFTER_FAILURES = 3
+        private const val SYNC_DELAY_MS = 600L
+        // How long a play / pause just asked for wins over a box state that still says otherwise.
+        private const val EXPECT_COMMAND_MS = 1500L
+        private const val EXPECT_START_MS = 5000L
     }
 }

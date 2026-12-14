@@ -199,3 +199,197 @@ Al volver a encenderlo, los demás ajustes quedan como estaban (no se borran).
 dejar separador suelto; encendido los vuelve a mostrar.
 
 Commit: e75696a.
+
+## 2026-12-13 — Modo control: el teléfono vinculado es solo el mando de la TV
+
+### Por qué
+
+Probando con la caja de TV el envío automático era un lío: el teléfono abría su propio reproductor,
+empezaba a sonar (y a mostrar video o espectro), y recién al "empezar" se pausaba y mandaba la cola
+a la TV. Además, los botones de Reproduciendo ahora del teléfono (pausa, siguiente, barra de avance,
+volumen) movían al teléfono y no a la TV, y el teléfono no se enteraba de que la TV pasaba de canción.
+
+### Qué hace
+
+Mientras el teléfono está vinculado a una TV es **solo su mando**, como una consola de búsqueda para
+una segunda pantalla: nunca abre un reproductor propio.
+
+- Todo lo que se reproduce en el teléfono (tocar una canción, una lista, la cola, carpeta / género)
+  va **directo** a la TV, sin sonar antes en el teléfono. Si algo ya sonaba al vincular, sigue en la
+  TV en el mismo segundo (video).
+- **Archivos del teléfono:** no viajan. Se rechazan con el aviso "Los archivos del teléfono no se
+  pueden enviar a la TV" y la cola no se toca.
+- Reproducir / pausa, anterior / siguiente, la barra de avance, el volumen, los botones de los
+  auriculares y del volante, y la notificación **manejan la TV**.
+- Reproduciendo ahora del teléfono **refleja la TV**: canción, carátula, si suena, posición y
+  volumen. Cuando la TV pasa de canción, el teléfono la sigue; si la TV ya estaba reproduciendo
+  algo que el teléfono no tiene en su cola, toma la cola de la TV (`GET /queue`).
+- **Nada de imagen en el teléfono:** sin video, sin espectro, sin pantalla completa; el botón de
+  visualización y el de pantalla completa se ocultan, y una pantalla completa abierta se cierra al
+  vincular. El título dice "En la TV: «nombre»".
+- Los cambios de cola en el teléfono (agregar, quitar, mover, aleatorio) llegan a la TV sin cortar
+  la canción que suena (`POST /queue`).
+- **Al abrir la app** el teléfono se vuelve a vincular solo a la última TV, si está encendida y lo
+  recuerda (sin código). Espera a que se restaure la cola guardada, para no mandarla a la TV.
+- **Se pierde la TV** (3 lecturas seguidas sin respuesta): se desvincula, el teléfono queda en
+  silencio y avisa "Se perdió la conexión con la TV. Toca reproducir para seguir aquí"; reproducir
+  sigue en el teléfono desde donde iba la TV.
+- **Desconectar** pausa la TV y desvincula. **Seguir en el teléfono** (botón nuevo en la pantalla de
+  control remoto) pausa la TV, desvincula y sigue la misma canción en el teléfono desde el mismo
+  punto.
+- El botón "Enviar a la TV lo que suena aquí" desaparece: el envío ya es automático. El envío
+  automático anterior (`autoSend`, que esperaba a que el teléfono empezara a sonar) se eliminó.
+
+### Cómo funciona
+
+- `RemoteClient` tiene el **modo control** (`casting` / `isCasting`): empieza al vincular
+  (`setConnected` → `startCasting`) salvo con el propio equipo, y termina al desvincular
+  (`stopCasting`). Mientras dura lee `/state` cada segundo (`poll`) y lo refleja con `accept`: índice
+  de la cola del teléfono (`castIndices`: índice en la TV → índice en el teléfono), y los eventos
+  `Staged` / `Resumed` / `Paused` y la posición de `Radio`, así la UI, la notificación y la sesión
+  multimedia siguen a la TV sin cambios propios.
+- `Radio` pregunta `isCasting`: `hasPlayer`, `isPlaying` y `currentPlaybackPosition` leen la TV
+  (`boxLoaded`, `boxPlaying`, `boxPosition()` con la posición interpolada entre lecturas); `play`
+  manda la cola (`castPlay` → `castQueue`, `POST /play`); `resume`, `pause`, `pauseInstant`, `seek` y
+  `setAppVolume` mandan comandos (`castCommand`, `castVolume` agrupa el arrastre de la barra);
+  `prepareNextPlayer` no prepara nada; `releaseLocalPlayer` suelta el reproductor local (y su video y
+  espectro) sin tocar la cola.
+- `RadioShorty.playQueue` filtra lo que no viaja antes de tocar la cola; `playPause` sin reproductor
+  y con cola arranca en el teléfono desde la posición que dejó la TV (`takeHandoff`).
+- Un play / pausa recién pedido gana por un momento contra un estado de la TV que todavía dice lo
+  contrario (pausa con fundido, video cargando), así el botón no parpadea.
+- Protocolo: comandos nuevos `play` y `pause` (`toggle` no dice cuál se quiere); `GET /queue` devuelve
+  la cola de la TV (`RemoteQueue`, `null` donde hay un archivo de la TV); `POST /queue` reemplaza la
+  cola y, si la canción actual es la misma, la deja sonar (`RemoteServer.syncQueue`). Los ítems se
+  arman y se adoptan con `Core.remoteItemOf` / `Core.adoptRemoteItem` (`RemoteProtocol.kt`).
+
+### Archivos
+
+| Archivo                                   | Cambio                                                                                       |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `services/remote/RemoteClient.kt`         | Modo control: vincular / desvincular, lectura, reflejo, envíos, salir; avisa `Resumed`       |
+| `services/remote/RemoteProtocol.kt`       | `play` / `pause`, `RemoteQueue`, `remoteItemOf`, `adoptRemoteItem`                           |
+| `services/remote/RemoteServer.kt`         | `GET` / `POST /queue`, comandos `play` / `pause`                                             |
+| `services/radio/Radio.kt`                 | Lecturas y comandos hacia la TV en modo control; `releaseLocalPlayer`                        |
+| `services/radio/RadioShorty.kt`           | `playQueue` filtra archivos locales; `playPause` retoma en el teléfono                       |
+| `Core.kt`                                 | Revinculación silenciosa al abrir la app                                                     |
+| `ui/view/nowPlaying/AppBar.kt`, `Body.kt` | Título "En la TV", sin botones ni pantallas completas de imagen                              |
+| `ui/view/nowPlaying/BodyCover.kt`         | Sin video ni espectro en modo control; portada a la mitad                                    |
+| `ui/components/VolumeBar.kt`              | Muestra y fija el volumen de la TV en modo control                                           |
+| `ui/view/RemoteView.kt`                   | Sin "Enviar"; "Seguir en el teléfono"; Desconectar pausa la TV; portada a la mitad           |
+| `cli/icons/gen-faicons.mjs`, `ui/icons/*` | Ícono `Smartphone` (`mobile`)                                                                |
+| `.phrasey/schema.toml`, `i18n/*.toml`     | `RemoteOnTvX`, `RemoteLocalBlocked`, `RemoteLost`, `RemoteContinueHere`, `RemoteCastingHint` |
+
+### Constantes
+
+| Constante                               | Valor          | Uso                                                         |
+| --------------------------------------- | -------------- | ----------------------------------------------------------- |
+| `POLL_MS` (`RemoteClient`)              | 1000 ms        | Lectura del estado de la TV en modo control                 |
+| `LOST_AFTER_FAILURES`                   | 3              | Lecturas fallidas seguidas para dar la TV por perdida       |
+| `SYNC_DELAY_MS`                         | 600 ms         | Espera antes de mandar un cambio de cola (agrupa ráfagas)   |
+| `EXPECT_COMMAND_MS` / `EXPECT_START_MS` | 1,5 s / 5 s    | Cuánto gana un play / pausa / inicio recién pedido          |
+| `REMOTE_RECONNECT_DELAY_MS` (`Core`)    | 1500 ms        | Espera tras cargar la biblioteca antes de revincular        |
+| `CASTING_COVER_SCALE` (`BodyCover`)     | 0,5            | Tamaño de la portada en Now Playing mientras suena en la TV |
+| `ARTWORK_WIDTH_SHARE` (`RemoteView`)    | 0,35 (era 0,7) | Ancho de la portada en la pantalla Control remoto           |
+
+### Verificación
+
+- Compila limpio (`assembleDebug`).
+- Probado en el teléfono contra una TV simulada en la PC (servidor Node con el mismo protocolo,
+  por `adb reverse`). Todo pasó:
+  - Vincular mientras suena un video de YouTube: un solo `POST /play` con la cola (2) y el
+    segundo exacto; el teléfono queda en silencio (ningún `AudioTrack` de CarAmp en `started`
+    en `dumpsys audio`, filtrando por el uid de la app).
+  - Now Playing: título "En la TV: …" en color de acento, sin botones de visualización ni
+    pantalla completa, solo la portada (sin video ni espectro), volumen de la TV (80 %).
+  - Play / pausa / seek / volumen / anterior (×2: primero `seek 0`, después la canción
+    anterior) llegan a la TV y el teléfono muestra lo que la TV informa.
+  - Archivo local tocado: aviso "Los archivos del teléfono no se pueden enviar a la TV", sin
+    `/play` y sin sonido.
+  - TV apagada: a los ~3 s aviso "Se perdió la conexión con la TV…"; al tocar reproducir sigue
+    en el teléfono en el segundo donde iba la TV, con la interfaz normal de vuelta.
+  - Al abrir Control remoto con la TV guardada, revincula solo y manda lo que suena.
+  - "Seguir en el teléfono": `pause` a la TV, desvincula y sigue sonando en el teléfono.
+  - Desconectar: `pause` a la TV, desvincula, el teléfono queda en pausa.
+  - Al abrir la app con la TV guardada, revincula sola (`reconnectQuietly`).
+- Pedido durante la prueba: en modo control la portada de Now Playing se ve a la mitad
+  (`CASTING_COVER_SCALE`), centrada en el mismo cuadrado, así título y botones no se mueven.
+  Al desvincular vuelve al tamaño completo. La portada de la pantalla Control remoto también
+  quedó a la mitad (`ARTWORK_WIDTH_SHARE` 0,7 → 0,35); ahora la pantalla entera, con "Seguir en
+  el teléfono", entra sin desplazar. Verificado en el teléfono.
+- Arreglado durante la prueba: la notificación quedaba en "pausa" al mandar algo a la TV.
+  `castQueue` pone el estado optimista "reproduciendo" y la respuesta de la TV ya no cambiaba
+  nada, así que nunca se avisaba `Resumed`. Ahora `castQueue` avisa `Resumed` y la posición en
+  el momento; `dumpsys media_session` muestra `PLAYING` mientras suena en la TV.
+- Visto pero no causado por esto: dos ANR al arrancar el proceso justo después de instalar
+  (22:05 y 23:39), con el hilo principal bloqueado mientras el sistema crea e inicia dos veces
+  `RadioNotificationService`, antes de que corra el código del control remoto. Al relanzar
+  arranca bien. Queda para revisar aparte.
+- Con la caja real (2026-12-14): el teléfono vinculado muestra "En la TV: …" con la cola de la TV
+  (20 videos) y la maneja; la TV reproduce a pantalla completa (ver la entrada del 2026-12-14).
+
+Commit: pendiente.
+
+## 2026-12-14 — La TV muestra solo la imagen al vincular; video más fluido
+
+### Por qué
+
+Probado con la caja real: al vincular el teléfono, la TV seguía en Reproduciendo ahora horizontal
+(video a la izquierda, controles a la derecha), con el espectro dibujado sobre el video, y el video
+se veía trabado (el audio, bien). El modo presentación solo empezaba con un `/play` o un comando;
+en el modo control el teléfono muchas veces solo lee `/state` y refleja lo que ya suena en la TV,
+así que la TV nunca pasaba a pantalla completa.
+
+### Qué cambió
+
+- **Presentación al vincular.** La primera lectura de `/state` después de un hueco de
+  `LINK_GAP_MS` (un vínculo nuevo) pone la TV en modo presentación y la lleva a la imagen: video a
+  pantalla completa sin controles, o el espectro si no es video. Las lecturas siguientes (cada
+  segundo) no lo reinician, así que salir de la pantalla completa en la propia TV se respeta hasta
+  el próximo vínculo o comando. Un vínculo nuevo la reabre aunque el modo ya estuviera activo.
+- **El video no se pierde.** En modo presentación un video queda siempre a pantalla completa,
+  aunque el indicador se apague un instante en un cambio de canción. El indicador
+  `VideoFullscreen.active` se mantiene en sincronía en los dos sentidos, para que la portada de
+  Reproduciendo ahora no cree una segunda superficie de video.
+- **Sin espectro sobre el video en la TV.** En una TV la portada de Reproduciendo ahora no dibuja el
+  espectro encima de un video (teléfono y carro siguen igual).
+- **Video por `SurfaceView` en la TV.** El video a pantalla completa en una TV se dibuja en un
+  `SurfaceView` (los cuadros van directo al hardware de pantalla) en vez del `TextureView` (que
+  pasa cada cuadro por la GPU, pesado a 1080p en la caja de 32 bits). Teléfono y carro siguen con
+  `TextureView`, que admite recorte y esquinas redondeadas.
+
+### Archivos
+
+| Archivo                               | Cambio                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `services/remote/RemoteServer.kt`     | `linkPolled()` en `GET /state`; `startPresenting(force)`                                  |
+| `ui/view/nowPlaying/Body.kt`          | Video a pantalla completa mientras dura la presentación; indicador en sincronía           |
+| `ui/view/nowPlaying/BodyCover.kt`     | En TV, sin espectro sobre un video                                                        |
+| `ui/components/VideoSurface.kt`       | Opción `direct`: `SurfaceView` en vez de `TextureView`                                    |
+| `ui/components/FullscreenVideo.kt`    | `direct` en una TV                                                                        |
+| `services/radio/Radio.kt`             | `liveVideoSurfaces`: al irse la superficie activa, el video pasa a la más nueva que queda |
+| `ui/view/nowPlaying/BodyCover.kt` (2) | En presentación, la portada no crea superficie de video ni espectro                       |
+
+### Constantes
+
+| Constante                      | Valor | Uso                                                                                           |
+| ------------------------------ | ----- | --------------------------------------------------------------------------------------------- |
+| `LINK_GAP_MS` (`RemoteServer`) | 10 s  | Sin lecturas de `/state` por este tiempo = el teléfono se fue; la próxima es un vínculo nuevo |
+
+### Verificación
+
+- Compila limpio (`assembleDebug`, APK universal para la caja de 32 bits).
+- No se pudo probar en la caja (no hay acceso por adb) ni en el teléfono (estaba en uso con la TV
+  real).
+- Primera prueba del usuario en la TV: el video pasó solo a pantalla completa, pero quedó **congelado
+  como una foto** (el audio seguía). Causa: en presentación, la pantalla completa se mostraba aunque
+  `VideoFullscreen.active` todavía estuviera apagado un cuadro; en ese cuadro la portada de
+  Reproduciendo ahora también creaba su `TextureView`, que llegaba después, se quedaba con el video y
+  al desaparecer lo soltaba (`clearVideoSurface`), dejando al reproductor sin superficie: el
+  `SurfaceView` mostraba su último cuadro. Arreglo: `Radio` recuerda todas las superficies vivas y,
+  si se va la activa, pasa el video a la más nueva que queda; y en presentación la portada no crea
+  superficie de video (ni corre el espectro detrás de la pantalla completa).
+- Confirmado por el usuario en la caja real (2026-12-14): al vincular, la TV pasa sola al video a
+  pantalla completa sin controles, y el video corre fluido.
+
+Commit: pendiente.

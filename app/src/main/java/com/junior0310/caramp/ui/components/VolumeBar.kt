@@ -42,7 +42,11 @@ fun VerticalVolumeBar(
     context: ViewContext,
     modifier: Modifier = Modifier,
 ) {
-    val ratio by context.core.settings.appVolume.flow.collectAsState()
+    // BigCar: while this phone controls a TV box, the bar shows and sets the TV's volume.
+    val localRatio by context.core.settings.appVolume.flow.collectAsState()
+    val casting by context.core.remoteClient.casting.collectAsState()
+    val boxState by context.core.remoteClient.state.collectAsState()
+    val ratio = if (casting) boxState?.volume ?: localRatio else localRatio
     val percent = (ratio.coerceIn(0f, 1f) * 100).roundToInt()
 
     fun applyFromY(y: Float, heightPx: Float) {

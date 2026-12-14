@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import coil.compose.AsyncImage
+import com.junior0310.caramp.services.remote.RemoteServer
 import com.junior0310.caramp.services.youtube.YouTube
 import com.junior0310.caramp.services.groove.Song
 import com.junior0310.caramp.ui.components.EDGE_BAR_CLEARANCE
@@ -124,11 +126,19 @@ private const val DEFAULT_VIDEO_ASPECT = 16f / 9f
 // screen edge, minus the defaultHorizontalPadding the cover already has.
 private val VIDEO_EDGE_BAR_INSET = EDGE_BAR_CLEARANCE - defaultHorizontalPadding
 
+// BigCar: size of the cover, relative to its square, while this phone controls a TV.
+private const val CASTING_COVER_SCALE = 0.5f
+
 @Composable
 private fun NowPlayingBodyCoverArtwork(context: ViewContext, song: Song) {
     val showSpectrum by context.core.settings.nowPlayingSpectrum.flow.collectAsState()
-    // Spectrum stands down while the fullscreen spectrum is up (only one Visualizer per session).
-    val spectrumOn = showSpectrum && !SpectrumFullscreen.active.value
+    // BigCar: while this phone controls a TV box the picture and the spectrum are the TV's: here
+    // only the cover shows.
+    val casting by context.core.remoteClient.casting.collectAsState()
+    // BigCar: while a phone drives this TV the fullscreen picture covers Now Playing: the cover
+    // makes no video surface of its own (it would take the video from the fullscreen one) and runs
+    // no spectrum behind it.
+    val presenting by context.core.remoteServer.presenting.collectAsState()
 
     // Normal now-playing: square art with a small spectrum overlay across the lower third.
     // (Image+Spectrum / Only-Spectrum are fullscreen presentations handled in Body.kt.)
@@ -137,7 +147,13 @@ private fun NowPlayingBodyCoverArtwork(context: ViewContext, song: Song) {
     val volumeBarOn by context.core.settings.nowPlayingVolumeBar.flow.collectAsState()
     val brightnessBarOn by context.core.settings.nowPlayingBrightnessBar.flow.collectAsState()
     val videoShown = showVideo && song.isVideo && !SpectrumFullscreen.active.value &&
-        !VideoFullscreen.active.value
+        !VideoFullscreen.active.value && !casting && !presenting
+    // Spectrum stands down while the fullscreen spectrum is up (only one Visualizer per session).
+    // BigCar: on a TV it is never drawn over a video either: the picture is the point there, and
+    // redrawing the spectrum on top of every video frame is too much for the box (laggy video).
+    val isTelevision = remember { RemoteServer.isTelevision(context.activity) }
+    val spectrumOn = showSpectrum && !SpectrumFullscreen.active.value && !casting && !presenting &&
+        !(isTelevision && videoShown)
 
     BoxWithConstraints {
         val dimension = min(this@BoxWithConstraints.maxHeight, this@BoxWithConstraints.maxWidth)
@@ -153,8 +169,14 @@ private fun NowPlayingBodyCoverArtwork(context: ViewContext, song: Song) {
         } else {
             Modifier.size(dimension)
         }
-        Box(modifier = boxModifier) {
-            NowPlayingArtworkImage(context, song, Modifier.fillMaxSize())
+        // BigCar: in controller mode the picture is only a reminder of what plays on the TV: it
+        // shows at CASTING_COVER_SCALE, centered in the same square, so nothing else moves.
+        Box(modifier = boxModifier, contentAlignment = Alignment.Center) {
+            NowPlayingArtworkImage(
+                context,
+                song,
+                if (casting) Modifier.fillMaxSize(CASTING_COVER_SCALE) else Modifier.fillMaxSize(),
+            )
             if (spectrumOn) {
                 NowPlayingSpectrumPanel(
                     context,
@@ -172,11 +194,14 @@ private fun NowPlayingBodyCoverArtwork(context: ViewContext, song: Song) {
 @Composable
 private fun NowPlayingArtworkImage(context: ViewContext, song: Song, modifier: Modifier) {
     val showVideo by context.core.settings.showVideo.flow.collectAsState()
+    val casting by context.core.remoteClient.casting.collectAsState()
+    // BigCar: a phone driving this TV = the fullscreen video owns the surface (see the artwork above).
+    val presenting by context.core.remoteServer.presenting.collectAsState()
     // BigCar: for video files, render the video picture instead of album art
     // (only when this now-playing artwork is actually visible, to avoid two surfaces at once).
     // BigCar: the fullscreen video takes the surface over while it is up (one surface at a time).
     if (showVideo && song.isVideo && !SpectrumFullscreen.active.value &&
-        !VideoFullscreen.active.value
+        !VideoFullscreen.active.value && !casting && !presenting
     ) {
         // BigCar: no expand button on the picture any more; the top bar's fullscreen button
         // already opens the fullscreen video (it was shown twice).

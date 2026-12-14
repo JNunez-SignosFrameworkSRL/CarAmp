@@ -228,9 +228,26 @@ fun NowPlayingBody(context: ViewContext, data: NowPlayingData) {
             // covers the car head unit's bottom control panel.
             // BigCar: fullscreen video, same in-window approach; closes when the song is no video.
             val showVideo by context.core.settings.showVideo.flow.collectAsState()
-            val videoFullscreen = VideoFullscreen.active.value && showVideo && song.isVideo
+            // BigCar: while this phone controls a TV box, no fullscreen picture or spectrum here (the
+            // TV shows them); one that was open closes when the link starts.
+            val casting by context.core.remoteClient.casting.collectAsState()
+            LaunchedEffect(casting) {
+                if (casting) {
+                    VideoFullscreen.active.value = false
+                    if (context.core.settings.nowPlayingView.value != NowPlayingView.Normal) {
+                        context.core.settings.nowPlayingView.setValue(NowPlayingView.Normal)
+                    }
+                }
+            }
+            // BigCar: while a phone drives this TV, a video is always fullscreen (no controls): a
+            // moment where the flag was reset (song change) must not drop the TV back to the
+            // landscape Now Playing with its controls.
+            val presenting by context.core.remoteServer.presenting.collectAsState()
+            val videoFullscreen = (VideoFullscreen.active.value || presenting) && showVideo &&
+                song.isVideo && !casting
+            // In step both ways: the cover reads the flag to leave the surface to the fullscreen.
             LaunchedEffect(videoFullscreen) {
-                if (!videoFullscreen) VideoFullscreen.active.value = false
+                VideoFullscreen.active.value = videoFullscreen
             }
             if (videoFullscreen && nowPlayingView == NowPlayingView.Normal) {
                 FullscreenVideo(context, song) {
@@ -239,7 +256,7 @@ fun NowPlayingBody(context: ViewContext, data: NowPlayingData) {
                     context.core.remoteServer.stopPresenting()
                 }
             }
-            if (nowPlayingView != NowPlayingView.Normal) {
+            if (nowPlayingView != NowPlayingView.Normal && !casting) {
                 FullscreenSpectrum(
                     context = context,
                     song = data.song,

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.services.groove.Song
+import com.junior0310.caramp.services.remote.RemoteServer
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.ui.icons.FaIcons
 import com.junior0310.caramp.utils.DurationUtils
@@ -78,6 +79,8 @@ fun FullscreenVideo(context: ViewContext, song: Song, onDismiss: () -> Unit) {
     // still come up when the screen is touched / a key is pressed.
     val remoteDriven by context.core.remoteServer.presenting.collectAsState()
     var showControls by remember { mutableStateOf(!remoteDriven) }
+    // BigCar: a TV box plays the video through a SurfaceView (see VideoSurface `direct`).
+    val isTelevision = remember { RemoteServer.isTelevision(context.activity) }
     var interaction by remember { mutableIntStateOf(0) }
 
     BackHandler(onBack = onDismiss)
@@ -113,6 +116,7 @@ fun FullscreenVideo(context: ViewContext, song: Song, onDismiss: () -> Unit) {
         VideoSurface(
             context = context,
             fill = scale == VideoScale.Fill,
+            direct = isTelevision,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()

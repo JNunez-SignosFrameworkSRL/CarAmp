@@ -106,6 +106,14 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
         viewModelScope.launch {
             settings.remoteControl.flow.collect { on -> if (!on) remoteClient.disconnect() }
         }
+        // BigCar: a phone links again to its last TV box at start (quietly: only if the box is on and
+        // still knows it). It waits for the saved queue to be restored first, so the restore is not
+        // mistaken for something the user just played and sent to the TV.
+        viewModelScope.launch {
+            groove.readyDeferred.await()
+            kotlinx.coroutines.delay(REMOTE_RECONNECT_DELAY_MS)
+            if (!RemoteServer.isTelevision(applicationContext)) remoteClient.reconnectQuietly()
+        }
         viewModelScope.launch {
             translator.onChange { nTranslation ->
                 t = nTranslation
@@ -167,5 +175,11 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
                 }
             }
         }
+    }
+
+    companion object {
+        // BigCar: after the library is ready, the wait before linking again to the last TV box (the
+        // saved queue is restored in that time).
+        private const val REMOTE_RECONNECT_DELAY_MS = 1500L
     }
 }

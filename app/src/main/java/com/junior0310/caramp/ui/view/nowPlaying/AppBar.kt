@@ -182,7 +182,8 @@ private fun NowPlayingMoreMenu(context: ViewContext, song: Song?) {
                     },
                 )
             }
-            if (song != null) {
+            val casting by context.core.remoteClient.casting.collectAsState()
+            if (song != null && !casting) {
                 if (remoteOn) HorizontalDivider()
                 Text(
                     context.core.t.Visualization,
@@ -240,7 +241,15 @@ fun NowPlayingAppBar(context: ViewContext, song: Song? = null) {
             TopAppBarMinimalTitle {
                 // BigCar: one line that scrolls when the action icons leave too little room (it
                 // used to break mid-word: "Reproduci / endo ahora").
-                MarqueeText(context.core.t.NowPlaying, style = LocalTextStyle.current)
+                // BigCar: while this phone controls a TV box, the title says where it plays.
+                val box by context.core.remoteClient.connected.collectAsState()
+                val casting by context.core.remoteClient.casting.collectAsState()
+                val onBox = box?.takeIf { casting }
+                MarqueeText(
+                    onBox?.let { context.core.t.RemoteOnTvX(it.name) } ?: context.core.t.NowPlaying,
+                    style = onBox?.let { LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.primary) }
+                        ?: LocalTextStyle.current,
+                )
             }
         },
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -260,8 +269,12 @@ fun NowPlayingAppBar(context: ViewContext, song: Song? = null) {
             }
         },
         actions = {
-            song?.let { NowPlayingVisualizationButton(context, it) }
-            song?.let { NowPlayingFullscreenButton(context, it) }
+            // BigCar: picture and spectrum belong to the TV while this phone controls it.
+            val casting by context.core.remoteClient.casting.collectAsState()
+            if (!casting) {
+                song?.let { NowPlayingVisualizationButton(context, it) }
+                song?.let { NowPlayingFullscreenButton(context, it) }
+            }
             NowPlayingMoreMenu(context, song)
         },
     )
@@ -279,8 +292,11 @@ fun NowPlayingLandscapeAppBar(context: ViewContext, song: Song) {
         ) {
             Text(context.core.t.NowPlaying)
         }
-        NowPlayingVisualizationButton(context, song)
-        NowPlayingFullscreenButton(context, song)
+        val casting by context.core.remoteClient.casting.collectAsState()
+        if (!casting) {
+            NowPlayingVisualizationButton(context, song)
+            NowPlayingFullscreenButton(context, song)
+        }
         NowPlayingMoreMenu(context, song)
         IconButton(
             onClick = {

@@ -1,7 +1,10 @@
 package com.junior0310.caramp.ui.components
 
 import android.graphics.SurfaceTexture
+import android.view.View
 import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.TextureView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -39,6 +42,10 @@ fun VideoSurface(
     context: ViewContext,
     modifier: Modifier = Modifier,
     fill: Boolean = false,
+    // BigCar: a SurfaceView instead of the TextureView. Frames go straight to the display hardware
+    // instead of through the GPU like a texture: smooth video on a weak TV box. It can't be clipped
+    // or rounded, so only the fullscreen video uses it (on a TV).
+    direct: Boolean = false,
     // BigCar: drawn over the video picture itself (not the letterbox), e.g. the expand button.
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -65,6 +72,7 @@ fun VideoSurface(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
+                if (direct) return@AndroidView directSurfaceView(ctx, context)
                 TextureView(ctx).apply {
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                         private var surface: Surface? = null
@@ -95,3 +103,19 @@ fun VideoSurface(
         }
     }
 }
+
+// BigCar: the [VideoSurface] `direct` path: the player draws into the SurfaceView's own surface.
+private fun directSurfaceView(ctx: android.content.Context, context: ViewContext): View =
+    SurfaceView(ctx).apply {
+        holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                context.core.radio.setVideoSurface(holder.surface)
+            }
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                context.core.radio.clearVideoSurface(holder.surface)
+            }
+        })
+    }

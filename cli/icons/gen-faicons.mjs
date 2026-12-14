@@ -153,6 +153,7 @@ const MAP = {
     SendToTv: ["mobile-signal-out"],
     Wifi: ["wifi"],
     Unlink: ["link-slash"],
+    Smartphone: ["mobile"],
     Sun: ["sun-bright"],
     Moon: ["moon"],
     Storage: ["database"],

@@ -1,6 +1,8 @@
 package com.junior0310.caramp.services.radio
 
 import com.junior0310.caramp.Core
+import com.junior0310.caramp.services.remote.RemoteCommand
+import com.junior0310.caramp.services.remote.remoteItemOf
 import com.junior0310.caramp.services.stations.Stations
 import com.junior0310.caramp.services.youtube.YouTube
 import com.junior0310.caramp.utils.Eventer
@@ -64,12 +66,16 @@ class Radio(private val core: Core) : Core.Hooks {
     private var currentBounds: SilenceScanner.Bounds? = null
     private val skipSilence get() = core.settings.skipSilence.value
 
-    val hasPlayer get() = player?.usable == true
-    val isPlaying get() = player?.isPlaying == true
-    val currentPlaybackPosition get() = player?.playbackPosition
+    // BigCar: while this phone controls a TV box (RemoteClient controller mode) nothing plays here:
+    // these read the box, and play / pause / seek / volume / jumps below go to it.
+    private val remote get() = core.remoteClient
+    private val casting get() = remote.isCasting
+    val hasPlayer get() = if (casting) remote.boxLoaded else player?.usable == true
+    val isPlaying get() = if (casting) remote.boxPlaying else player?.isPlaying == true
+    val currentPlaybackPosition get() = if (casting) remote.boxPosition() else player?.playbackPosition
     val currentSpeed get() = player?.speed ?: RadioPlayer.DEFAULT_SPEED
     val currentPitch get() = player?.pitch ?: RadioPlayer.DEFAULT_PITCH
-    val audioSessionId get() = player?.audioSessionId
+    val audioSessionId get() = if (casting) null else player?.audioSessionId
     val onPlaybackPositionUpdate = Eventer<RadioPlayer.PlaybackPosition>()
 
     var persistedSpeed = RadioPlayer.DEFAULT_SPEED
@@ -102,6 +108,10 @@ class Radio(private val core: Core) : Core.Hooks {
     )
 
     fun play(options: PlayOptions) {
+        if (casting) {
+            castPlay(options)
+            return
+        }
         stopCurrentSong()
         crossfading = false
         currentBounds = null
@@ -159,6 +169,8 @@ class Radio(private val core: Core) : Core.Hooks {
     }
 
     private fun prepareNextPlayer() {
+        // BigCar: controller mode: the TV box plays the next song; nothing is pre-opened here.
+        if (casting) return
         // BigCar: prepare the next player when EITHER gapless OR crossfade is enabled. Crossfade
         // needs an already-prepared next player to overlap with; without this it never triggers and
         // the track ends into a silent gap while the next song loads from scratch.
@@ -193,7 +205,42 @@ class Radio(private val core: Core) : Core.Hooks {
         }
     }
 
-    fun resume() = start()
+    // BigCar: controller mode. The song at [options.index] plays on the TV box, never here; a local
+    // file can't travel and is refused (the queue stays where it was).
+    private fun castPlay(options: PlayOptions) {
+        releaseLocalPlayer()
+        val songId = queue.getSongIdAt(options.index) ?: return
+        if (core.remoteItemOf(songId) == null) {
+            remote.notifyLocalBlocked()
+            return
+        }
+        queue.currentSongIndex = options.index
+        // Restored at start without autostart: only point at it; play sends it.
+        if (options.autostart) {
+            val at = if (Stations.isStationId(songId)) 0L else options.startPosition ?: 0L
+            remote.castQueue(options.index, at)
+        }
+        onUpdate.dispatch(Events.Player.Staged)
+    }
+
+    /** BigCar: drops the local player (and its video / spectrum) but keeps the queue. */
+    fun releaseLocalPlayer() {
+        stopCurrentSong()
+        nextPlayer?.destroy()
+        nextPlayer = null
+        crossfading = false
+        currentBounds = null
+        _videoSize.value = 0 to 0
+        focus.abandonFocus()
+    }
+
+    fun resume() {
+        if (!casting) return start()
+        when {
+            remote.boxLoaded -> remote.castCommand(RemoteCommand.PLAY)
+            !queue.isEmpty() -> play(PlayOptions(index = queue.currentSongIndex.coerceAtLeast(0)))
+        }
+    }
 
     private fun start() {
         player?.let {
@@ -228,6 +275,11 @@ class Radio(private val core: Core) : Core.Hooks {
     fun pause() = pause {}
 
     private fun pause(forceFade: Boolean = false, onFinish: () -> Unit) {
+        if (casting) {
+            remote.castCommand(RemoteCommand.PAUSE)
+            onFinish()
+            return
+        }
         player?.let {
             if (!it.isPlaying) {
                 return@let
@@ -245,6 +297,10 @@ class Radio(private val core: Core) : Core.Hooks {
     }
 
     fun pauseInstant() {
+        if (casting) {
+            remote.castCommand(RemoteCommand.PAUSE)
+            return
+        }
         player?.let {
             it.pause()
             onUpdate.dispatch(Events.Player.Paused)
@@ -252,6 +308,8 @@ class Radio(private val core: Core) : Core.Hooks {
     }
 
     fun stop(ended: Boolean = true) {
+        // BigCar: controller mode: a new queue is coming (playQueue stops first); the next play casts.
+        if (casting) remote.forgetBoxLoaded()
         stopCurrentSong()
         queue.reset()
         clearSleepTimer()
@@ -315,6 +373,8 @@ class Radio(private val core: Core) : Core.Hooks {
         val songId = queue.currentSongId
         return when {
             !folderJumpSupported(songId) -> false
+            // BigCar: controller mode: library folders are local files; only radio genres travel.
+            casting -> songId != null && Stations.isStationId(songId)
             songId != null && Stations.isStationId(songId) -> true
             else -> sortedLibraryFolders().size > 1
         }
@@ -326,6 +386,10 @@ class Radio(private val core: Core) : Core.Hooks {
     fun jumpToNextFolder() = jumpToFolder(forward = true)
 
     fun seek(position: Long) {
+        if (casting) {
+            remote.castCommand(RemoteCommand.SEEK, position.toDouble())
+            return
+        }
         player?.let {
             it.seek(position.toInt())
             onUpdate.dispatch(Events.Player.Seeked)
@@ -349,6 +413,11 @@ class Radio(private val core: Core) : Core.Hooks {
 
     fun setAppVolume(to: Float) {
         val v = to.coerceIn(0f, 1f)
+        // BigCar: controller mode: the volume bar sets the TV's volume, the phone's stays as it is.
+        if (casting) {
+            remote.castVolume(v)
+            return
+        }
         core.settings.appVolume.setValue(v)
         player?.changeVolumeInstant(v)
     }
@@ -365,7 +434,17 @@ class Radio(private val core: Core) : Core.Hooks {
     val videoSize = _videoSize.asStateFlow()
     val hasVideo get() = _videoSize.value.first > 0 && _videoSize.value.second > 0
 
+    // BigCar: every surface still on screen, newest last. When the active one goes away the video
+    // moves to the newest one left instead of to nowhere: the Now Playing cover and the fullscreen
+    // video can come and go in either order (on the TV the cover's surface came up after the
+    // fullscreen one, took the video, then left and cleared it: the fullscreen froze on one frame).
+    private val liveVideoSurfaces = mutableListOf<android.view.Surface>()
+
     fun setVideoSurface(surface: android.view.Surface?) {
+        if (surface != null) {
+            liveVideoSurfaces.remove(surface)
+            liveVideoSurfaces.add(surface)
+        }
         videoSurface = surface
         player?.setVideoSurface(surface)
     }
@@ -373,9 +452,11 @@ class Radio(private val core: Core) : Core.Hooks {
     // Clear only if the given surface is still the active one — avoids a race when the video surface
     // is handed off between the now-playing view and the fullscreen view.
     fun clearVideoSurface(surface: android.view.Surface?) {
+        liveVideoSurfaces.remove(surface)
         if (videoSurface === surface) {
-            videoSurface = null
-            player?.setVideoSurface(null)
+            val next = liveVideoSurfaces.lastOrNull { it.isValid }
+            videoSurface = next
+            player?.setVideoSurface(next)
         }
     }
 

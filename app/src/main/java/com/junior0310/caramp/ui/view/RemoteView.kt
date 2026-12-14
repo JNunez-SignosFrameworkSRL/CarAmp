@@ -74,14 +74,15 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 // BigCar: phone remote control. Lists the CarAmp TV boxes on the Wi-Fi, pairs with the code the TV
-// shows, then works as a remote: what plays on the TV, seek, previous / next, folder jump, volume,
-// and "send what plays here" (YouTube videos and radio stations travel; local files do not).
+// shows, then works as a remote: what plays on the TV, seek, previous / next, folder jump, volume.
+// While linked the whole phone is the TV's controller (RemoteClient controller mode).
 
 @Serializable
 object RemoteViewRoute
 
 private const val POLL_MS = 1000L
-private const val ARTWORK_WIDTH_SHARE = 0.7f
+// BigCar: the picture is the TV's business; here it only names the song (was 0.7, half now).
+private const val ARTWORK_WIDTH_SHARE = 0.35f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,8 +127,11 @@ fun RemoteView(context: ViewContext) {
             }
         }
     }
-    LaunchedEffect(connected) {
-        if (connected != null) {
+    // BigCar: in controller mode RemoteClient already reads the box every second; this loop is only
+    // for a link without it (testing against this same device).
+    val casting by client.casting.collectAsState()
+    LaunchedEffect(connected, casting) {
+        if (connected != null && !casting) {
             while (true) {
                 client.refresh()
                 delay(POLL_MS)
@@ -312,8 +316,7 @@ private fun RemoteControls(
     val scope = rememberCoroutineScope()
     val state by client.state.collectAsState()
     val current = state ?: RemoteState()
-    val localQueue by context.core.radio.observatory.queue.collectAsState()
-    val localIndex by context.core.radio.observatory.queueIndex.collectAsState()
+    val casting by client.casting.collectAsState()
     var seekDrag by remember { mutableStateOf<Float?>(null) }
     var volumeDrag by remember { mutableStateOf<Float?>(null) }
 
@@ -333,7 +336,8 @@ private fun RemoteControls(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        TextButton(onClick = { client.disconnect(forget = true) }) {
+        // BigCar: leaving pauses the TV (it no longer plays on its own after the phone lets go).
+        TextButton(onClick = { scope.launch { client.leave(continueHere = false) } }) {
             Icon(FaIcons.Unlink, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(t.RemoteDisconnect)
@@ -442,28 +446,20 @@ private fun RemoteControls(
     }
     Spacer(Modifier.height(16.dp))
 
-    val localSongId = localQueue.getOrNull(localIndex)
-    Button(
-        enabled = client.canSendCurrent(localSongId),
-        onClick = {
-            scope.launch {
-                when (client.sendCurrent()) {
-                    RemoteClient.SendResult.Sent -> toast(t.RemoteSent)
-                    RemoteClient.SendResult.Unsupported -> toast(t.RemoteSendUnsupported)
-                    RemoteClient.SendResult.Unreachable -> toast(t.RemoteUnreachable)
-                }
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Icon(FaIcons.SendToTv, null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(t.RemoteSend)
-    }
-    if (!client.canSendCurrent(localSongId)) {
-        Spacer(Modifier.height(4.dp))
+    // BigCar: no "send" button any more: while linked, whatever plays on the phone goes to the TV
+    // by itself. Instead, the way back: the same song continues on the phone from where the TV was.
+    if (casting) {
+        Button(
+            onClick = { scope.launch { client.leave(continueHere = true) } },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(FaIcons.Smartphone, null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(t.RemoteContinueHere)
+        }
+        Spacer(Modifier.height(8.dp))
         Text(
-            t.RemoteSendUnsupported,
+            t.RemoteCastingHint,
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

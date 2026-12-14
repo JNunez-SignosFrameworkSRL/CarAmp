@@ -196,6 +196,7 @@ object FaIcons {
     val SendToTv: ImageVector get() = get("SendToTv")
     val Wifi: ImageVector get() = get("Wifi")
     val Unlink: ImageVector get() = get("Unlink")
+    val Smartphone: ImageVector get() = get("Smartphone")
     val Sun: ImageVector get() = get("Sun")
     val Moon: ImageVector get() = get("Moon")
     val Storage: ImageVector get() = get("Storage")

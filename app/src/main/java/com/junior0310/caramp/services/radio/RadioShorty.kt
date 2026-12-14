@@ -1,11 +1,26 @@
 package com.junior0310.caramp.services.radio
 
 import com.junior0310.caramp.Core
+import com.junior0310.caramp.services.remote.remoteItemOf
 import kotlin.random.Random
 
 class RadioShorty(private val core: Core) {
     fun playPause() {
+        // BigCar: controller mode: play / pause the TV box (or start the queue on it).
+        if (core.remoteClient.isCasting) {
+            if (core.radio.isPlaying) core.radio.pause() else core.radio.resume()
+            return
+        }
         if (!core.radio.hasPlayer) {
+            // BigCar: nothing loaded here, e.g. just after leaving a TV: play the queue on the phone,
+            // from where the TV was.
+            val queue = core.radio.queue
+            if (!queue.isEmpty()) {
+                val index = queue.currentSongIndex.coerceAtLeast(0)
+                core.radio.play(
+                    Radio.PlayOptions(index = index, startPosition = core.remoteClient.takeHandoff(queue.getSongIdAt(index)))
+                )
+            }
             return
         }
         when {
@@ -67,14 +82,27 @@ class RadioShorty(private val core: Core) {
         options: Radio.PlayOptions = Radio.PlayOptions(),
         shuffle: Boolean = false,
     ) {
+        // BigCar: controller mode: only what can travel to the TV box is queued. Tapping a local
+        // file is refused before the queue (which mirrors the TV) is touched.
+        var ids = songIds
+        var index = options.index
+        if (core.remoteClient.isCasting) {
+            val target = songIds.getOrNull(options.index)
+            ids = songIds.filter { core.remoteItemOf(it) != null }
+            if (ids.isEmpty() || (!shuffle && target != null && target !in ids)) {
+                core.remoteClient.notifyLocalBlocked()
+                return
+            }
+            index = if (!shuffle && target != null) ids.indexOf(target) else 0
+        }
         core.radio.stop(ended = false)
-        if (songIds.isEmpty()) {
+        if (ids.isEmpty()) {
             return
         }
         core.radio.queue.add(
-            songIds,
+            ids,
             options = options.run {
-                copy(index = if (shuffle) Random.nextInt(songIds.size) else options.index)
+                copy(index = if (shuffle) Random.nextInt(ids.size) else index)
             }
         )
         core.radio.queue.setShuffleMode(shuffle)
