@@ -146,6 +146,7 @@ object FaIcons {
     val Person: ImageVector get() = get("Person")
     val PlayArrow: ImageVector get() = get("PlayArrow")
     val PlayCircle: ImageVector get() = get("PlayCircle")
+    val CloudMusic: ImageVector get() = get("CloudMusic")
     val PriorityHigh: ImageVector get() = get("PriorityHigh")
     val Radio: ImageVector get() = get("Radio")
     val Recommend: ImageVector get() = get("Recommend")

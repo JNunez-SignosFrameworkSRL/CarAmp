@@ -49,6 +49,7 @@ import com.junior0310.caramp.ui.view.settings.GrooveSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.HomePageSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.KeyboardSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.RemoteSettingsViewRoute
+import com.junior0310.caramp.ui.view.settings.NavigationSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.MiniPlayerSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.NowPlayingSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.PlayerSettingsViewRoute
@@ -201,6 +202,19 @@ fun SettingsView(context: ViewContext, route: SettingsViewRoute) {
                         },
                         onClick = {
                             context.navController.navigate(RemoteSettingsViewRoute)
+                        },
+                    )
+                    HorizontalDivider()
+                    // BigCar: rail "Nav" button (show / hide, Waze / Google Maps / both).
+                    SettingsSimpleTile(
+                        icon = {
+                            Icon(FaIcons.Navigation, null)
+                        },
+                        title = {
+                            Text(context.core.t.Navigation)
+                        },
+                        onClick = {
+                            context.navController.navigate(NavigationSettingsViewRoute)
                         },
                     )
                 }

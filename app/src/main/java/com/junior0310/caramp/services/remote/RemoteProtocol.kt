@@ -1,7 +1,7 @@
 package com.junior0310.caramp.services.remote
 
 import com.junior0310.caramp.services.stations.Stations
-import com.junior0310.caramp.services.youtube.YouTube
+import com.junior0310.caramp.services.youtube.NewPipeSource
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -66,10 +66,10 @@ data class RemoteCommand(val action: String, val value: Double = 0.0) {
     }
 }
 
-/** One queue item the phone sends to play on the box: a YouTube video or a radio station. */
+/** One queue item the phone sends to play on the box: a YouTube video, a SoundCloud track or a radio station. */
 @Serializable
 data class RemoteItem(
-    val video: YouTube.StoredVideo? = null,
+    val video: NewPipeSource.StoredVideo? = null,
     val station: Stations.Station? = null,
 )
 

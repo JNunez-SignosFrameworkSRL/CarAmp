@@ -44,6 +44,7 @@ object RemoteSettingsViewRoute
 fun RemoteSettingsView(context: ViewContext) {
     val t = context.core.t
     val settings = context.core.settings
+    val enabled by settings.remoteControl.flow.collectAsState()
     val serverOn by settings.remoteServer.flow.collectAsState()
     val port by context.core.remoteServer.port.collectAsState()
     val androidContext = LocalContext.current
@@ -79,6 +80,15 @@ fun RemoteSettingsView(context: ViewContext) {
                     .verticalScroll(rememberScrollState())
             ) {
                 SettingsSideHeading(t.RemoteControl)
+                // BigCar: main switch; off hides the rest and "Reproducir en TV" in Now Playing.
+                SettingsSwitchTile(
+                    icon = { Icon(FaIcons.Tv, null) },
+                    title = { Text(t.RemoteControlEnable) },
+                    value = enabled,
+                    onChange = { settings.remoteControl.setValue(it) },
+                )
+                HorizontalDivider()
+                if (!enabled) return@Column
                 SettingsSimpleTile(
                     icon = { Icon(FaIcons.Tv, null) },
                     title = { Text(t.RemoteControlOther) },

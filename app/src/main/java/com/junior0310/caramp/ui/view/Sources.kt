@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -78,6 +79,8 @@ enum class MediaSource(
 ) {
     Local({ it.core.t.LocalMedia }, { it.core.t.Local }, { FaIcons.LibraryMusic }),
     YouTube({ it.core.t.YouTube }, { it.core.t.YouTube }, { FaIcons.PlayCircle }),
+    // BigCar: SoundCloud (same NewPipe engine as YouTube; audio only). Uses YouTube's tabs.
+    SoundCloud({ it.core.t.SoundCloud }, { it.core.t.SoundCloud }, { FaIcons.CloudMusic }),
     // BigCar: internet radio from the Radio Browser directory (services/stations). Vimeo was
     // dropped: not supported by NewPipe, needs an app login, and has little music.
     InternetRadio({ it.core.t.InternetRadio }, { it.core.t.Radio }, { FaIcons.Radio }),
@@ -93,7 +96,7 @@ enum class RadioPage(
     Favorites({ it.core.t.RadioFavorites }, { FaIcons.Star }),
 }
 
-/** BigCar: the YouTube source's tabs. */
+/** BigCar: the YouTube source's tabs (also SoundCloud's). */
 enum class YouTubePage(
     val label: (ViewContext) -> String,
     val icon: @Composable () -> ImageVector,
@@ -188,11 +191,18 @@ fun SourceRail(
     val homeTabs by settings.homeTabs.flow.collectAsState()
     val currentHomeTab by settings.lastHomeTab.flow.collectAsState()
     val currentYouTubeTab by settings.lastYouTubeTab.flow.collectAsState()
+    val currentSoundCloudTab by settings.lastSoundCloudTab.flow.collectAsState()
     val currentRadioTab by settings.lastRadioTab.flow.collectAsState()
     val labelVisibility by settings.homePageBottomBarLabelVisibility.flow.collectAsState()
     var showSources by remember { mutableStateOf(false) }
     val androidContext = LocalContext.current
-    val navApps = remember { NavApps.installed(androidContext) }
+    // BigCar: the installed navigation apps the user kept in Settings -> Navegación (one: Nav opens
+    // it directly; several: Nav asks). The button is hidden when turned off there.
+    val navInstalled = remember { NavApps.installed(androidContext) }
+    val navButtonOn by settings.navButton.flow.collectAsState()
+    val navChosen by settings.navApps.flow.collectAsState()
+    // If none of the kept apps is installed any more, fall back to whatever is installed.
+    val navApps = if (navButtonOn) navInstalled.filter { it in navChosen }.ifEmpty { navInstalled } else emptyList()
     var showNavMenu by remember { mutableStateOf(false) }
     // BigCar: the scale each rail label needs to fit its slot; all labels use the smallest, so they
     // keep one size instead of ending in "…" on a narrow (phone) rail.
@@ -211,6 +221,14 @@ fun SourceRail(
             val selected = currentYouTubeTab == x
             RailTab(x.label(context), x.icon(), selected) {
                 if (!selected || inNowPlaying) settings.lastYouTubeTab.setValue(x)
+                leave()
+            }
+        }
+
+        MediaSource.SoundCloud -> YouTubePage.entries.map { x ->
+            val selected = currentSoundCloudTab == x
+            RailTab(x.label(context), x.icon(), selected) {
+                if (!selected || inNowPlaying) settings.lastSoundCloudTab.setValue(x)
                 leave()
             }
         }
@@ -365,25 +383,36 @@ private fun SourceButton(
         }
         if (showLabel) {
             Spacer(modifier = Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = accent,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Icon(
-                    FaIcons.ExpandLess,
-                    null,
-                    tint = accent,
-                    modifier = Modifier
-                        .padding(start = 2.dp)
-                        .size(10.dp),
-                )
+            // BigCar: the label shrinks to fit (like the tab labels) instead of "SoundCl…".
+            val style = MaterialTheme.typography.labelSmall.copy(
+                color = accent,
+                fontWeight = FontWeight.Bold,
+            )
+            val measurer = rememberTextMeasurer()
+            val arrowPx = with(LocalDensity.current) { SOURCE_ARROW_SPACE.roundToPx() }
+            BoxWithConstraints(contentAlignment = Alignment.Center) {
+                val maxWidthPx = constraints.maxWidth
+                val scale = remember(label, style, maxWidthPx) {
+                    railLabelFit(measurer, label, style, maxWidthPx - arrowPx)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        label,
+                        style = style.scaledBy(scale),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(
+                        FaIcons.ExpandLess,
+                        null,
+                        tint = accent,
+                        modifier = Modifier
+                            .padding(start = 2.dp)
+                            .size(10.dp),
+                    )
+                }
             }
         }
     }
@@ -554,6 +583,9 @@ private fun SourceRow(
         }
     }
 }
+
+// BigCar: room for the source button's little arrow next to its label.
+private val SOURCE_ARROW_SPACE = 14.dp
 
 // BigCar: rail labels shrink down to this fraction of labelSmall before giving up and using "…".
 private const val RAIL_LABEL_MIN_SCALE = 0.6f

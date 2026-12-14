@@ -94,9 +94,9 @@ fun FullscreenSpectrum(
     // a real cover, or a video file (whose picture we render). A plain song without artwork
     // auto-falls back to spectrum-only; the next song WITH a cover shows image+spectrum again.
     val showVideoSetting by context.core.settings.showVideo.flow.collectAsState()
-    // BigCar: a YouTube video always has its thumbnail as artwork.
+    // BigCar: a YouTube video (or SoundCloud track) has its thumbnail (cover art) as artwork.
     val hasVisual = song?.coverFile != null ||
-        song?.let { com.junior0310.caramp.services.youtube.YouTube.isYouTube(it) } == true ||
+        song?.let { context.core.newPipeSourceOf(it.id)?.getThumbnailUri(it.id) } != null ||
         (showVideoSetting && song?.isVideo == true)
     val effectiveWithImage = withImage && hasVisual
     // Feature 3: vertical-drag zoom of the fullscreen image (may overflow its bounds).

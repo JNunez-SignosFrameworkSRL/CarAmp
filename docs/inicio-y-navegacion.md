@@ -251,3 +251,50 @@ ven completos y del mismo tamaño. Si alguno no cabe ni al 60 %, recién ahí se
 (no probado allí).
 
 Commit: d91887f.
+
+## 2026-12-13 — Fuente SoundCloud
+
+La hoja **Fuentes** tiene una entrada nueva, **SoundCloud** (entre YouTube y Radio por internet,
+ícono `FaIcons.CloudMusic`). Con ella elegida, la barra inferior muestra las mismas pestañas que
+YouTube (Buscar / Historial / Favoritos), con su propia pestaña recordada
+(`Settings.lastSoundCloudTab`, clave `soundcloud_last_page`). En `Home.kt` el contenido animado se
+identifica por el par (fuente, pestaña), porque YouTube y SoundCloud comparten los valores de
+`YouTubePage`; la lupa de la barra superior lleva a Buscar de SoundCloud.
+
+- Archivos: `ui/view/Sources.kt` (`MediaSource.SoundCloud`, pestañas en `SourceRail`),
+  `ui/view/Home.kt`, `services/Settings.kt`.
+- Detalle de la fuente en [soundcloud.md](soundcloud.md).
+
+Commit: pendiente.
+
+## 2026-12-13 — Ajuste "Navegación" (mostrar Nav y elegir app)
+
+Nueva pantalla **Configuración → Navegación**, justo después de Control remoto:
+
+- **Mostrar el botón Nav en la pantalla principal** (`Settings.navButton`, clave `nav_button`,
+  por defecto activado). Apagado, Nav desaparece de la barra inferior y las pestañas se reparten el
+  espacio.
+- **Apps de navegación**: un interruptor por cada app instalada (Waze, Google Maps), con el ícono
+  real de la app (`Settings.navApps`, clave `nav_apps`, `EnumSetEntry` de `NavApps.App`, por
+  defecto ambas). Con una sola activada, Nav la abre directo; con ambas, muestra el menú de
+  siempre. Si no hay ninguna instalada se muestra un aviso en lugar de la lista.
+- No se puede apagar la última app activada que esté instalada (el interruptor no cambia), así Nav
+  nunca queda sin destino.
+- En `SourceRail` la lista es `instaladas ∩ elegidas`; si la intersección queda vacía (por ejemplo,
+  se desinstaló la elegida) se usan todas las instaladas.
+
+| Archivo                                      | Cambio                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------- |
+| `services/Settings.kt`                       | `navButton`, `navApps`                                                      |
+| `ui/view/settings/NavigationSettingsView.kt` | Pantalla nueva (`NavigationSettingsViewRoute`)                              |
+| `ui/view/Settings.kt`                        | Entrada "Navegación" después de Control remoto                              |
+| `ui/view/Base.kt`                            | Registro de la ruta                                                         |
+| `ui/view/Sources.kt`                         | Filtra las apps de Nav según los ajustes; oculta Nav                        |
+| `i18n/*.toml`, `.phrasey/schema.toml`        | `Navigation`, `NavShowButton`, `NavApps`, `NavAppsHint`, `NavNoneInstalled` |
+
+**Verificación (teléfono):** la pantalla muestra Waze y Google Maps con sus íconos; apagar Waze
+funciona y apagar luego Google Maps se rechaza; apagar "Mostrar" quita Nav de la barra y
+encenderlo lo vuelve a poner. No se tocó Nav con una sola app para no abrir Maps en el teléfono;
+falta confirmarlo en el carro.
+
+Commit: pendiente.

@@ -158,6 +158,8 @@ private fun NowPlayingVisualizationButton(context: ViewContext, song: Song) {
 private fun NowPlayingMoreMenu(context: ViewContext, song: Song?) {
     var open by remember { mutableStateOf(false) }
     val linked by context.core.remoteClient.connected.collectAsState()
+    // BigCar: "Reproducir en TV" only while remote control is on (Settings -> Control remoto).
+    val remoteOn by context.core.settings.remoteControl.flow.collectAsState()
     val accent = MaterialTheme.colorScheme.primary
     Box {
         IconButton(onClick = { open = true }) {
@@ -168,18 +170,20 @@ private fun NowPlayingMoreMenu(context: ViewContext, song: Song?) {
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(context.core.t.PlayOnTv) },
-                leadingIcon = {
-                    Icon(FaIcons.Tv, null, tint = if (linked != null) accent else LocalContentColor.current)
-                },
-                onClick = {
-                    open = false
-                    context.navController.navigate(RemoteViewRoute)
-                },
-            )
+            if (remoteOn) {
+                DropdownMenuItem(
+                    text = { Text(context.core.t.PlayOnTv) },
+                    leadingIcon = {
+                        Icon(FaIcons.Tv, null, tint = if (linked != null) accent else LocalContentColor.current)
+                    },
+                    onClick = {
+                        open = false
+                        context.navController.navigate(RemoteViewRoute)
+                    },
+                )
+            }
             if (song != null) {
-                HorizontalDivider()
+                if (remoteOn) HorizontalDivider()
                 Text(
                     context.core.t.Visualization,
                     style = MaterialTheme.typography.labelLarge,

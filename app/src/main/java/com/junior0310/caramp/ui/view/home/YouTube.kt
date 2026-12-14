@@ -59,20 +59,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.junior0310.caramp.services.radio.Radio
-import com.junior0310.caramp.services.youtube.YouTube
+import com.junior0310.caramp.services.youtube.NewPipeSource
+import com.junior0310.caramp.services.soundcloud.SoundCloud
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.ui.icons.FaIcons
 import com.junior0310.caramp.ui.view.NowPlayingViewRoute
 import com.junior0310.caramp.ui.view.YouTubePage
 import com.junior0310.caramp.utils.DurationUtils
 
-/** BigCar: Home content for the YouTube source: one view per [YouTubePage] tab. */
+/** BigCar: Home content for the YouTube or SoundCloud source: one view per [YouTubePage] tab. */
 @Composable
-fun YouTubeView(context: ViewContext, page: YouTubePage) {
+fun YouTubeView(context: ViewContext, source: NewPipeSource, page: YouTubePage) {
     when (page) {
-        YouTubePage.Search -> YouTubeSearchView(context)
-        YouTubePage.History -> YouTubeHistoryView(context)
-        YouTubePage.Saved -> YouTubeSavedView(context)
+        YouTubePage.Search -> YouTubeSearchView(context, source)
+        YouTubePage.History -> YouTubeHistoryView(context, source)
+        YouTubePage.Saved -> YouTubeSavedView(context, source)
     }
 }
 
@@ -83,25 +84,24 @@ fun YouTubeView(context: ViewContext, page: YouTubePage) {
  * Before searching (or after clearing) it shows suggestions with thumbnails.
  */
 @Composable
-private fun YouTubeSearchView(context: ViewContext) {
-    val youtube = context.core.youtube
-    val query by youtube.query.collectAsState()
-    val state by youtube.searchState.collectAsState()
-    val openList by youtube.openList.collectAsState()
+private fun YouTubeSearchView(context: ViewContext, source: NewPipeSource) {
+    val query by source.query.collectAsState()
+    val state by source.searchState.collectAsState()
+    val openList by source.openList.collectAsState()
     val focusManager = LocalFocusManager.current
 
     // BigCar: the search runs in YouTube's own scope (leaving the tab doesn't cancel it); a new
     // search replaces a running one, so a stuck request never blocks trying again.
     fun search() {
         focusManager.clearFocus()
-        youtube.search(query)
+        source.search(query)
     }
 
-    LaunchedEffect(Unit) { youtube.loadSuggestions() }
+    LaunchedEffect(Unit) { source.loadSuggestions() }
 
     // BigCar: an opened playlist / album covers the search; Back returns to the results.
     openList?.let { list ->
-        YouTubeOpenList(context, list)
+        YouTubeOpenList(context, source, list)
         return
     }
 
@@ -117,14 +117,14 @@ private fun YouTubeSearchView(context: ViewContext) {
             OutlinedTextField(
                 modifier = Modifier.weight(1f),
                 value = query,
-                onValueChange = { youtube.setQuery(it) },
+                onValueChange = { source.setQuery(it) },
                 singleLine = true,
                 // BigCar: same text size as the radio search field (was headlineSmall, larger than
                 // the other sources).
                 textStyle = MaterialTheme.typography.titleMedium,
                 placeholder = {
                     Text(
-                        context.core.t.SearchYouTube,
+                        textsOf(context, source).search,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -135,7 +135,7 @@ private fun YouTubeSearchView(context: ViewContext) {
                     if (query.isNotEmpty()) {
                         IconButton(
                             modifier = Modifier.size(56.dp),
-                            onClick = { youtube.clearSearch() },
+                            onClick = { source.clearSearch() },
                         ) {
                             Icon(FaIcons.Close, null, modifier = Modifier.size(28.dp))
                         }
@@ -156,11 +156,11 @@ private fun YouTubeSearchView(context: ViewContext) {
             }
         }
 
-        YouTubeKindChips(context)
+        YouTubeKindChips(context, source)
 
         when (val s = state) {
-            YouTube.SearchState.Idle -> YouTubeSuggestions(context)
-            YouTube.SearchState.Loading -> Column(
+            NewPipeSource.SearchState.Idle -> YouTubeSuggestions(context, source)
+            NewPipeSource.SearchState.Loading -> Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -169,7 +169,7 @@ private fun YouTubeSearchView(context: ViewContext) {
                 Spacer(modifier = Modifier.height(24.dp))
                 FilledTonalButton(
                     modifier = Modifier.height(56.dp),
-                    onClick = { youtube.cancelSearch() },
+                    onClick = { source.cancelSearch() },
                 ) {
                     Icon(FaIcons.Close, null, modifier = Modifier.size(22.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -177,19 +177,20 @@ private fun YouTubeSearchView(context: ViewContext) {
                 }
             }
 
-            is YouTube.SearchState.Failed -> YouTubeMessage(
-                context.core.t.YouTubeSearchFailed,
+            is NewPipeSource.SearchState.Failed -> YouTubeMessage(
+                textsOf(context, source).searchFailed,
                 actionLabel = context.core.t.Retry,
                 onAction = { search() },
             )
 
-            is YouTube.SearchState.Done -> when {
+            is NewPipeSource.SearchState.Done -> when {
                 s.collections.isNotEmpty() -> YouTubeCollectionList(
                     context,
+                    source,
                     s.collections,
                     loadingMore = s.loadingMore,
                     onNearEnd = if (s.hasMore) {
-                        { context.core.youtube.loadMoreResults() }
+                        { source.loadMoreResults() }
                     } else {
                         null
                     },
@@ -198,10 +199,11 @@ private fun YouTubeSearchView(context: ViewContext) {
                 s.songIds.isEmpty() -> YouTubeMessage(context.core.t.NoResultsFound)
                 else -> YouTubeVideoList(
                     context,
+                    source,
                     s.songIds,
                     loadingMore = s.loadingMore,
                     onNearEnd = if (s.hasMore) {
-                        { context.core.youtube.loadMoreResults() }
+                        { source.loadMoreResults() }
                     } else {
                         null
                     },
@@ -213,10 +215,9 @@ private fun YouTubeSearchView(context: ViewContext) {
 
 /** BigCar: suggested videos (related to the last one played, or the music chart). */
 @Composable
-private fun YouTubeSuggestions(context: ViewContext) {
-    val youtube = context.core.youtube
-    val ids by youtube.suggestions.collectAsState()
-    val loading by youtube.suggestionsLoading.collectAsState()
+private fun YouTubeSuggestions(context: ViewContext, source: NewPipeSource) {
+    val ids by source.suggestions.collectAsState()
+    val loading by source.suggestionsLoading.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -236,22 +237,22 @@ private fun YouTubeSuggestions(context: ViewContext) {
             } else {
                 IconButton(
                     modifier = Modifier.size(56.dp),
-                    onClick = { youtube.loadSuggestions(force = true) },
+                    onClick = { source.loadSuggestions(force = true) },
                 ) {
                     Icon(FaIcons.Refresh, context.core.t.Retry, modifier = Modifier.size(26.dp))
                 }
             }
         }
         when {
-            ids.isNotEmpty() -> YouTubeVideoList(context, ids)
+            ids.isNotEmpty() -> YouTubeVideoList(context, source, ids)
             loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(modifier = Modifier.size(56.dp))
             }
 
             else -> YouTubeMessage(
-                context.core.t.YouTubeHint,
+                textsOf(context, source).hint,
                 actionLabel = context.core.t.Retry,
-                onAction = { youtube.loadSuggestions(force = true) },
+                onAction = { source.loadSuggestions(force = true) },
             )
         }
     }
@@ -259,10 +260,10 @@ private fun YouTubeSuggestions(context: ViewContext) {
 
 /** BigCar: videos played from YouTube, newest first (kept across restarts, last 100). */
 @Composable
-private fun YouTubeHistoryView(context: ViewContext) {
-    val ids by context.core.youtube.history.collectAsState()
+private fun YouTubeHistoryView(context: ViewContext, source: NewPipeSource) {
+    val ids by source.history.collectAsState()
     when {
-        ids.isEmpty() -> YouTubeMessage(context.core.t.YouTubeHistoryEmpty)
+        ids.isEmpty() -> YouTubeMessage(textsOf(context, source).historyEmpty)
         else -> Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -270,24 +271,24 @@ private fun YouTubeHistoryView(context: ViewContext) {
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = { context.core.youtube.clearHistory() }) {
+                TextButton(onClick = { source.clearHistory() }) {
                     Icon(FaIcons.Delete, null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(context.core.t.ClearHistory, style = MaterialTheme.typography.titleMedium)
                 }
             }
-            YouTubeVideoList(context, ids)
+            YouTubeVideoList(context, source, ids)
         }
     }
 }
 
 /** BigCar: videos bookmarked in Now Playing, newest first. */
 @Composable
-private fun YouTubeSavedView(context: ViewContext) {
-    val ids by context.core.youtube.saved.collectAsState()
+private fun YouTubeSavedView(context: ViewContext, source: NewPipeSource) {
+    val ids by source.saved.collectAsState()
     when {
-        ids.isEmpty() -> YouTubeMessage(context.core.t.YouTubeFavoritesEmpty)
-        else -> YouTubeVideoList(context, ids)
+        ids.isEmpty() -> YouTubeMessage(textsOf(context, source).favoritesEmpty)
+        else -> YouTubeVideoList(context, source, ids)
     }
 }
 
@@ -298,6 +299,7 @@ private fun YouTubeSavedView(context: ViewContext) {
 @Composable
 private fun YouTubeVideoList(
     context: ViewContext,
+    source: NewPipeSource,
     songIds: List<String>,
     loadingMore: Boolean = false,
     onNearEnd: (() -> Unit)? = null,
@@ -314,7 +316,7 @@ private fun YouTubeVideoList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(songIds, key = { _, id -> id }) { index, id ->
-            YouTubeResultRow(context, id) {
+            YouTubeResultRow(context, source, id) {
                 context.core.radio.shorty.playQueue(
                     songIds,
                     Radio.PlayOptions(index = index),
@@ -365,8 +367,9 @@ private fun LoadingMoreRow() {
 
 /** BigCar: what the search looks for: Videos, Songs (YouTube Music), Playlists, Albums. */
 @Composable
-private fun YouTubeKindChips(context: ViewContext) {
-    val kind by context.core.settings.youtubeSearchKind.flow.collectAsState()
+private fun YouTubeKindChips(context: ViewContext, source: NewPipeSource) {
+    val stored by source.searchKindSetting.flow.collectAsState()
+    val kind = stored.takeIf { it in source.kinds } ?: source.kinds.first()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -374,19 +377,24 @@ private fun YouTubeKindChips(context: ViewContext) {
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        YouTube.SearchKind.entries.forEach { option ->
+        source.kinds.forEach { option ->
             FilterChip(
                 selected = kind == option,
-                onClick = { context.core.youtube.setSearchKind(option) },
+                onClick = { source.setSearchKind(option) },
                 // BigCar: compact chips (were 48dp, titleMedium) to leave more room to the list.
                 modifier = Modifier.height(36.dp),
                 label = {
                     Text(
                         when (option) {
-                            YouTube.SearchKind.Videos -> context.core.t.YouTubeVideos
-                            YouTube.SearchKind.Songs -> context.core.t.Songs
-                            YouTube.SearchKind.Playlists -> context.core.t.YouTubeKindPlaylists
-                            YouTube.SearchKind.Albums -> context.core.t.Albums
+                            NewPipeSource.SearchKind.Videos -> context.core.t.YouTubeVideos
+                            // BigCar: SoundCloud calls them tracks.
+                            NewPipeSource.SearchKind.Songs -> if (source is SoundCloud) {
+                                context.core.t.SoundCloudTracks
+                            } else {
+                                context.core.t.Songs
+                            }
+                            NewPipeSource.SearchKind.Playlists -> context.core.t.YouTubeKindPlaylists
+                            NewPipeSource.SearchKind.Albums -> context.core.t.Albums
                         },
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -401,7 +409,8 @@ private fun YouTubeKindChips(context: ViewContext) {
 @Composable
 private fun YouTubeCollectionList(
     context: ViewContext,
-    collections: List<YouTube.Collection>,
+    source: NewPipeSource,
+    collections: List<NewPipeSource.Collection>,
     loadingMore: Boolean,
     onNearEnd: (() -> Unit)?,
 ) {
@@ -417,14 +426,14 @@ private fun YouTubeCollectionList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(collections, key = { it.url }) { collection ->
-            YouTubeCollectionRow(context, collection) { context.core.youtube.openList(collection) }
+            YouTubeCollectionRow(context, source, collection) { source.openList(collection) }
         }
         if (loadingMore) item(key = "loading-more") { LoadingMoreRow() }
     }
 }
 
 @Composable
-private fun YouTubeCollectionRow(context: ViewContext, collection: YouTube.Collection, onClick: () -> Unit) {
+private fun YouTubeCollectionRow(context: ViewContext, source: NewPipeSource, collection: NewPipeSource.Collection, onClick: () -> Unit) {
     val thumbScale by context.core.settings.listThumbnailScale.flow.collectAsState()
     Row(
         modifier = Modifier
@@ -436,9 +445,10 @@ private fun YouTubeCollectionRow(context: ViewContext, collection: YouTube.Colle
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(YOUTUBE_THUMB_FRACTION * thumbScale)
-                .widthIn(max = YOUTUBE_THUMB_MAX_WIDTH * thumbScale)
-                .aspectRatio(16f / 9f)
+                // BigCar: same height for any shape (SoundCloud art is square, YouTube 16:9).
+                .fillMaxWidth(YOUTUBE_THUMB_FRACTION * thumbScale * thumbWidthScale(source))
+                .widthIn(max = YOUTUBE_THUMB_MAX_WIDTH * thumbScale * thumbWidthScale(source))
+                .aspectRatio(source.thumbnailAspect)
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color.DarkGray),
         ) {
@@ -494,10 +504,9 @@ private fun YouTubeCollectionRow(context: ViewContext, collection: YouTube.Colle
 
 /** BigCar: an opened playlist / album: header with Back and Play all, then its videos (paged). */
 @Composable
-private fun YouTubeOpenList(context: ViewContext, list: YouTube.ListState) {
-    val youtube = context.core.youtube
-    BackHandler { youtube.closeList() }
-    val ids = (list as? YouTube.ListState.Done)?.songIds.orEmpty()
+private fun YouTubeOpenList(context: ViewContext, source: NewPipeSource, list: NewPipeSource.ListState) {
+    BackHandler { source.closeList() }
+    val ids = (list as? NewPipeSource.ListState.Done)?.songIds.orEmpty()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -506,7 +515,7 @@ private fun YouTubeOpenList(context: ViewContext, list: YouTube.ListState) {
                 .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(modifier = Modifier.size(64.dp), onClick = { youtube.closeList() }) {
+            IconButton(modifier = Modifier.size(64.dp), onClick = { source.closeList() }) {
                 Icon(FaIcons.ArrowBack, null, modifier = Modifier.size(28.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -545,27 +554,28 @@ private fun YouTubeOpenList(context: ViewContext, list: YouTube.ListState) {
         }
 
         when (list) {
-            is YouTube.ListState.Loading -> Box(
+            is NewPipeSource.ListState.Loading -> Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(56.dp))
             }
 
-            is YouTube.ListState.Failed -> YouTubeMessage(
-                context.core.t.YouTubeSearchFailed,
+            is NewPipeSource.ListState.Failed -> YouTubeMessage(
+                textsOf(context, source).searchFailed,
                 actionLabel = context.core.t.Retry,
-                onAction = { youtube.openList(list.collection) },
+                onAction = { source.openList(list.collection) },
             )
 
-            is YouTube.ListState.Done -> when {
+            is NewPipeSource.ListState.Done -> when {
                 list.songIds.isEmpty() -> YouTubeMessage(context.core.t.NoResultsFound)
                 else -> YouTubeVideoList(
                     context,
+                    source,
                     list.songIds,
                     loadingMore = list.loadingMore,
                     onNearEnd = if (list.hasMore) {
-                        { youtube.loadMoreList() }
+                        { source.loadMoreList() }
                     } else {
                         null
                     },
@@ -576,8 +586,9 @@ private fun YouTubeOpenList(context: ViewContext, list: YouTube.ListState) {
 }
 
 @Composable
-private fun YouTubeResultRow(context: ViewContext, songId: String, onClick: () -> Unit) {
-    val song = context.core.youtube.getSong(songId) ?: return
+private fun YouTubeResultRow(context: ViewContext, source: NewPipeSource, songId: String, onClick: () -> Unit) {
+    val song = source.getSong(songId) ?: return
+    val square = source.thumbnailAspect < 1.2f
     val isCurrent by context.core.radio.observatory.queue.collectAsState()
     val queueIndex by context.core.radio.observatory.queueIndex.collectAsState()
     val playing = isCurrent.getOrNull(queueIndex) == songId
@@ -595,27 +606,33 @@ private fun YouTubeResultRow(context: ViewContext, songId: String, onClick: () -
         // BigCar: 40% of the row, capped at 260dp — fixed 208dp crowded the title on narrow screens.
         Box(
             modifier = Modifier
-                .fillMaxWidth(YOUTUBE_THUMB_FRACTION * thumbScale)
-                .widthIn(max = YOUTUBE_THUMB_MAX_WIDTH * thumbScale)
-                .aspectRatio(16f / 9f)
+                // BigCar: same height for any shape (SoundCloud art is square, YouTube 16:9).
+                .fillMaxWidth(YOUTUBE_THUMB_FRACTION * thumbScale * thumbWidthScale(source))
+                .widthIn(max = YOUTUBE_THUMB_MAX_WIDTH * thumbScale * thumbWidthScale(source))
+                .aspectRatio(source.thumbnailAspect)
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color.DarkGray),
         ) {
             AsyncImage(
-                model = context.core.youtube.getThumbnailUri(songId),
+                model = source.getThumbnailUri(songId),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
             if (song.duration > 0) {
                 Text(
-                    DurationUtils.formatMs(song.duration),
-                    style = MaterialTheme.typography.labelLarge.copy(color = Color.White),
+                    badgeDuration(song.duration),
+                    // BigCar: one line always (on a narrow square cover it wrapped and showed "0"),
+                    // and a smaller badge on square covers (SoundCloud), which are narrower.
+                    style = (if (square) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
+                        .copy(color = Color.White),
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(6.dp)
+                        .padding(if (square) 4.dp else 6.dp)
                         .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = if (square) 4.dp else 6.dp, vertical = 2.dp),
                 )
             }
         }
@@ -668,6 +685,44 @@ private fun YouTubeMessage(
             }
         }
     }
+}
+
+/** BigCar: the texts that name the service (YouTube / SoundCloud). */
+private class SourceTexts(
+    val search: String,
+    val hint: String,
+    val searchFailed: String,
+    val historyEmpty: String,
+    val favoritesEmpty: String,
+)
+
+private fun textsOf(context: ViewContext, source: NewPipeSource) = context.core.t.let { t ->
+    when (source) {
+        is SoundCloud -> SourceTexts(
+            t.SearchSoundCloud, t.SoundCloudHint, t.SoundCloudSearchFailed,
+            t.SoundCloudHistoryEmpty, t.SoundCloudFavoritesEmpty,
+        )
+
+        else -> SourceTexts(
+            t.SearchYouTube, t.YouTubeHint, t.YouTubeSearchFailed,
+            t.YouTubeHistoryEmpty, t.YouTubeFavoritesEmpty,
+        )
+    }
+}
+
+// BigCar: a thumbnail's width relative to a 16:9 one of the same height, but never under
+// SQUARE_THUMB_MIN_SCALE: a square cover that small left no room for the duration.
+private fun thumbWidthScale(source: NewPipeSource) =
+    (source.thumbnailAspect / (16f / 9f)).coerceAtLeast(SQUARE_THUMB_MIN_SCALE)
+
+private const val SQUARE_THUMB_MIN_SCALE = 0.85f
+private const val HOUR_MS = 3_600_000L
+
+// BigCar: row badge duration. An hour or more shows as "1h33" (no seconds): "01:33:05" didn't
+// fit on a square cover, and seconds don't matter on a DJ set.
+private fun badgeDuration(ms: Long): String = when {
+    ms >= HOUR_MS -> String.format(null, "%dh%02d", ms / HOUR_MS, ms / 60_000 % 60)
+    else -> DurationUtils.formatMs(ms)
 }
 
 private const val LOAD_MORE_THRESHOLD = 4

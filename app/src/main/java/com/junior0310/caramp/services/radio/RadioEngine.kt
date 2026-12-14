@@ -25,6 +25,9 @@ import com.junior0310.caramp.Core
 import com.junior0310.caramp.services.stations.Stations
 import com.junior0310.caramp.services.youtube.ChunkedDataSource
 import com.junior0310.caramp.services.youtube.YouTube
+import com.junior0310.caramp.services.youtube.NewPipeSource
+import com.junior0310.caramp.services.soundcloud.SoundCloud
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import com.junior0310.caramp.utils.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,7 +36,7 @@ import kotlinx.coroutines.launch
 
 /**
  * BigCar: the low-level player behind a [RadioPlayer]. Local files use [MediaPlayerEngine] (the
- * original MediaPlayer path, unchanged); YouTube uses [YouTubeEngine], because YouTube only serves
+ * original MediaPlayer path, unchanged); YouTube and SoundCloud use [NewPipeEngine], because YouTube only serves
  * separate video and audio streams and MediaPlayer can't play two streams in sync; internet radio
  * uses [StreamEngine] (live streams, ICY titles, reconnects).
  *
@@ -69,7 +72,11 @@ interface RadioEngine {
 
     companion object {
         fun create(core: Core, uri: Uri, fallbackDurationMs: Long): RadioEngine = when {
-            YouTube.isYouTube(uri) -> YouTubeEngine(core, YouTube.videoIdOf(uri), fallbackDurationMs)
+            YouTube.isYouTube(uri) ->
+                NewPipeEngine(core, core.youtube, YouTube.videoIdOf(uri), fallbackDurationMs)
+            // BigCar: SoundCloud plays through the same engine (audio only).
+            SoundCloud.isSoundCloud(uri) ->
+                NewPipeEngine(core, core.soundcloud, SoundCloud.keyOf(uri), fallbackDurationMs)
             // BigCar: internet radio stations (live streams).
             Stations.isStation(uri) -> StreamEngine(core, Stations.ID_PREFIX + uri.host)
             else -> MediaPlayerEngine(core.applicationContext, uri)
@@ -126,7 +133,8 @@ class MediaPlayerEngine(context: Context, uri: Uri) : RadioEngine {
 }
 
 /**
- * BigCar: plays a YouTube video by merging its video-only and audio-only streams with ExoPlayer.
+ * BigCar: plays a YouTube video by merging its video-only and audio-only streams with ExoPlayer,
+ * or a SoundCloud track (one audio stream, progressive or HLS).
  *
  * ExoPlayer may only be touched from its own (main) looper, while RadioPlayer is driven from timer
  * and coroutine threads. So every command is posted to the main thread, and the getters return
@@ -134,8 +142,10 @@ class MediaPlayerEngine(context: Context, uri: Uri) : RadioEngine {
  * spectrum visualizer and bass boost can attach before playback starts, exactly as with MediaPlayer.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-class YouTubeEngine(
+class NewPipeEngine(
     private val core: Core,
+    // BigCar: YouTube or SoundCloud (was YouTube only); videoId is the source's key.
+    private val source: NewPipeSource,
     private val videoId: String,
     private val fallbackDurationMs: Long,
 ) : RadioEngine {
@@ -187,6 +197,11 @@ class YouTubeEngine(
     // stream at the same position when it was started audio-only (a short rebuffer).
     @Volatile
     private var hasVideoSource = false
+
+    // BigCar: whether the resolved streams have a video at all (never for SoundCloud), so turning
+    // the video on doesn't reload an audio-only song for nothing.
+    @Volatile
+    private var videoAvailable = false
     private var videoSettingJob: Job? = null
 
     override var onPrepared: (() -> Unit)? = null
@@ -240,7 +255,7 @@ class YouTubeEngine(
         override fun onPlayerError(error: PlaybackException) {
             Logger.error(TAG, "playback failed for $videoId (${error.errorCodeName})", error)
             // The stream URL may have expired or been rejected; resolve it again next time.
-            core.youtube.invalidate(videoId)
+            source.invalidate(videoId)
             if (preparedFired && isNetworkError(error) && recoveries < MAX_RECOVERIES) {
                 recoveries++
                 Logger.warn(TAG, "recovering $videoId at ${position} ms (attempt $recoveries)")
@@ -296,7 +311,7 @@ class YouTubeEngine(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !on)
             .build()
-        if (on && !hasVideoSource && preparedFired && !ended) {
+        if (on && videoAvailable && !hasVideoSource && preparedFired && !ended) {
             Logger.warn(TAG, "video turned on: reloading $videoId with the video stream")
             load(resumeAtMs = player.currentPosition.coerceAtLeast(0))
         }
@@ -328,7 +343,7 @@ class YouTubeEngine(
     private fun load(resumeAtMs: Long?) {
         core.groove.coroutineScope.launch(Dispatchers.IO) {
             val streams = try {
-                core.youtube.resolve(videoId)
+                source.resolve(videoId)
             } catch (err: Throwable) { // BigCar: also Errors (missing JDK method on old Android)
                 Logger.error(TAG, "could not resolve streams for $videoId", err)
                 onMain { onError?.invoke(ERROR_WHAT, ERROR_RESOLVE) }
@@ -337,13 +352,19 @@ class YouTubeEngine(
             onMain {
                 val player = exo ?: return@onMain
                 val dataSource = DefaultHttpDataSource.Factory()
-                    .setUserAgent(YouTube.USER_AGENT)
+                    .setUserAgent(NewPipeSource.USER_AGENT)
                     .setAllowCrossProtocolRedirects(true)
                     .setConnectTimeoutMs(15_000)
                     .setReadTimeoutMs(30_000)
                 // BigCar: fetch in 1 MB ranges; one long download is throttled by YouTube.
                 val factory = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(dataSource))
-                val audio = factory.createMediaSource(MediaItem.fromUri(streams.audioUrl))
+                // BigCar: SoundCloud mostly serves HLS playlists (no ranges to chunk).
+                val audio = if (streams.hls) {
+                    HlsMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(streams.audioUrl))
+                } else {
+                    factory.createMediaSource(MediaItem.fromUri(streams.audioUrl))
+                }
+                videoAvailable = streams.videoUrl != null
                 // BigCar: no video stream at all while the video is off (see hasVideoSource).
                 val videoUrl = streams.videoUrl?.takeIf { core.settings.showVideo.value }
                 hasVideoSource = videoUrl != null
@@ -420,7 +441,7 @@ class YouTubeEngine(
     }
 
     companion object {
-        private const val TAG = "YouTubeEngine"
+        private const val TAG = "NewPipeEngine"
         private const val POLL_MS = 100L
         private const val MIN_BUFFER_MS = 60_000
         private const val MAX_BUFFER_MS = 120_000
@@ -438,7 +459,7 @@ class YouTubeEngine(
  * Live streams have no length (duration 0, so crossfade / silence trim never trigger) and never
  * "end": when the connection drops (tunnel, dead zone) or the server closes the stream, it
  * reconnects with a growing delay, up to [MAX_RECONNECTS] times in a row without getting back to
- * playing; only then does it fail like any song. Same main-thread rules as [YouTubeEngine].
+ * playing; only then does it fail like any song. Same main-thread rules as [NewPipeEngine].
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 class StreamEngine(

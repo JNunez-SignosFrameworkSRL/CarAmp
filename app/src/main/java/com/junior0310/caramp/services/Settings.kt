@@ -305,8 +305,23 @@ class Settings(private val core: Core) {
     // BigCar: what a YouTube search looks for (videos, YouTube Music songs, playlists, albums).
     val youtubeSearchKind = EnumEntry(
         "youtube_search_kind",
-        enumEntries<com.junior0310.caramp.services.youtube.YouTube.SearchKind>(),
-        com.junior0310.caramp.services.youtube.YouTube.SearchKind.Videos,
+        enumEntries<com.junior0310.caramp.services.youtube.NewPipeSource.SearchKind>(),
+        com.junior0310.caramp.services.youtube.NewPipeSource.SearchKind.Videos,
+    )
+    // BigCar: SoundCloud source: its last tab (same tabs as YouTube) and search kind (tracks / playlists).
+    val lastSoundCloudTab = EnumEntry("soundcloud_last_page", enumEntries<YouTubePage>(), YouTubePage.Search)
+    val soundcloudSearchKind = EnumEntry(
+        "soundcloud_search_kind",
+        enumEntries<com.junior0310.caramp.services.youtube.NewPipeSource.SearchKind>(),
+        com.junior0310.caramp.services.youtube.NewPipeSource.SearchKind.Songs,
+    )
+    // BigCar: Settings -> Navegación: show the rail's "Nav" button, and which navigation apps it
+    // offers (one: opens it directly; both: asks). Only installed apps count.
+    val navButton = BooleanEntry("nav_button", true)
+    val navApps = EnumSetEntry(
+        "nav_apps",
+        enumEntries<com.junior0310.caramp.ui.view.NavApps.App>(),
+        setOf(com.junior0310.caramp.ui.view.NavApps.App.Waze, com.junior0310.caramp.ui.view.NavApps.App.GoogleMaps),
     )
     // BigCar: last tab of the internet radio source.
     val lastRadioTab = EnumEntry("radio_last_page", enumEntries<RadioPage>(), RadioPage.Explore)
@@ -471,6 +486,9 @@ class Settings(private val core: Core) {
     // (on by default on a TV, off elsewhere). The rest is internal state: this device's id, the
     // tokens of paired phones (box side) and the boxes this phone paired with (phone side).
     val remoteServer = BooleanEntry("remote_server", RemoteServer.isTelevision(core.applicationContext))
+    // BigCar: main switch of Settings -> Control remoto. Off: no server, no link to a box, and
+    // "Reproducir en TV" leaves Now Playing's menu.
+    val remoteControl = BooleanEntry("remote_control", true)
     val remoteDeviceId = NullableStringEntry("remote_device_id")
     val remoteTokens = NullableStringEntry("remote_tokens")
     val remotePaired = NullableStringEntry("remote_paired")

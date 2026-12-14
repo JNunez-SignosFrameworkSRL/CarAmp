@@ -19,6 +19,8 @@ import com.junior0310.caramp.services.remote.RemoteServer
 import com.junior0310.caramp.services.FloatingControls
 import com.junior0310.caramp.services.stations.Stations
 import com.junior0310.caramp.services.youtube.YouTube
+import com.junior0310.caramp.services.youtube.NewPipeSource
+import com.junior0310.caramp.services.soundcloud.SoundCloud
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,6 +40,8 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     // BigCar: YouTube search + streams (transient songs outside the local library). Created before
     // groove because SongRepository.get falls back to it.
     val youtube = YouTube(this)
+    // BigCar: SoundCloud, the same way as YouTube (shared NewPipeSource).
+    val soundcloud = SoundCloud(this)
     // BigCar: internet radio stations (same transient-song approach as YouTube).
     val stations = Stations(this)
     val groove = Groove(this)
@@ -85,15 +89,22 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     override fun onCoreReady() {
         recordYouTubeHistory()
         checkVersion()
-        // BigCar: run the remote-control server while its setting is on.
+        // BigCar: run the remote-control server while its setting (and the main remote switch) is on.
         viewModelScope.launch {
-            settings.remoteServer.flow.collect { on ->
+            kotlinx.coroutines.flow.combine(
+                settings.remoteControl.flow,
+                settings.remoteServer.flow,
+            ) { enabled, server -> enabled && server }.collect { on ->
                 try {
                     if (on) remoteServer.start() else remoteServer.stop()
                 } catch (err: Exception) {
                     com.junior0310.caramp.utils.Logger.error("Core", "remote server failed", err)
                 }
             }
+        }
+        // BigCar: turning remote control off unlinks this phone from its box.
+        viewModelScope.launch {
+            settings.remoteControl.flow.collect { on -> if (!on) remoteClient.disconnect() }
         }
         viewModelScope.launch {
             translator.onChange { nTranslation ->
@@ -115,11 +126,20 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
 
     // BigCar: a YouTube video that becomes the current song goes to the YouTube History tab. Done on
     // Started (not when the engine prepares) because the next song is pre-prepared before it plays.
+    /** BigCar: the online (NewPipe) source a song id belongs to: YouTube, SoundCloud or none. */
+    fun newPipeSourceOf(songId: String?): NewPipeSource? = when {
+        songId == null -> null
+        youtube.owns(songId) -> youtube
+        soundcloud.owns(songId) -> soundcloud
+        else -> null
+    }
+
     private fun recordYouTubeHistory() {
         radio.onUpdate.subscribe { event ->
             if (event == Radio.Events.Player.Started) {
                 radio.queue.currentSongId?.let {
                     youtube.recordPlayed(it)
+                    soundcloud.recordPlayed(it)
                     stations.recordPlayed(it)
                 }
             }

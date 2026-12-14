@@ -1315,3 +1315,45 @@ name = "Nav"
 
 [[keys]]
 name = "GoogleMaps"
+
+# BigCar: SoundCloud source.
+[[keys]]
+name = "SoundCloud"
+
+[[keys]]
+name = "SearchSoundCloud"
+
+[[keys]]
+name = "SoundCloudHint"
+
+[[keys]]
+name = "SoundCloudSearchFailed"
+
+[[keys]]
+name = "SoundCloudHistoryEmpty"
+
+[[keys]]
+name = "SoundCloudFavoritesEmpty"
+
+[[keys]]
+name = "SoundCloudTracks"
+
+# BigCar: Settings -> Navegacion (Nav button).
+[[keys]]
+name = "Navigation"
+
+[[keys]]
+name = "NavShowButton"
+
+[[keys]]
+name = "NavApps"
+
+[[keys]]
+name = "NavAppsHint"
+
+[[keys]]
+name = "NavNoneInstalled"
+
+# BigCar: remote control main switch.
+[[keys]]
+name = "RemoteControlEnable"

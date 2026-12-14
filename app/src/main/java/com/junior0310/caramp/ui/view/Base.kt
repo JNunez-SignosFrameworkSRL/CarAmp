@@ -37,6 +37,8 @@ import com.junior0310.caramp.ui.view.settings.HomePageSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.KeyboardSettingsView
 import com.junior0310.caramp.ui.view.settings.KeyboardSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.RemoteSettingsView
+import com.junior0310.caramp.ui.view.settings.NavigationSettingsView
+import com.junior0310.caramp.ui.view.settings.NavigationSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.RemoteSettingsViewRoute
 import com.junior0310.caramp.ui.view.settings.MiniPlayerSettingsView
 import com.junior0310.caramp.ui.view.settings.MiniPlayerSettingsViewRoute
@@ -185,6 +187,10 @@ fun BaseView(core: Core, activity: MainActivity) {
                 // BigCar: phone remote control of a CarAmp TV box.
                 baseComposable<RemoteSettingsViewRoute> {
                     RemoteSettingsView(context)
+                }
+                // BigCar: Settings -> Navegación (rail "Nav" button and its apps).
+                baseComposable<NavigationSettingsViewRoute> {
+                    NavigationSettingsView(context)
                 }
                 baseComposable<RemoteViewRoute> {
                     RemoteView(context)

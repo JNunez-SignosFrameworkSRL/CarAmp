@@ -98,6 +98,7 @@ const MAP = {
     Person: ["user"],
     PlayArrow: ["play"],
     PlayCircle: ["circle-play"],
+    CloudMusic: ["cloud-music"], // BigCar: SoundCloud source
     PriorityHigh: ["exclamation"],
     Radio: ["radio"],
     Recommend: ["thumbs-up"],

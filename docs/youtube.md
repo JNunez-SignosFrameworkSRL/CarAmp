@@ -310,3 +310,27 @@ reloading", abrió `c2.qti.avc.decoder` y mostró la imagen del video, sin ANR. 
 canción en pausa; no se midió el consumo de datos ni se probó en el carro.
 
 Commit: d91887f.
+
+## 2026-12-13 — Base común con SoundCloud (`NewPipeSource`)
+
+Para agregar SoundCloud sin duplicar código, casi todo `services/youtube/YouTube.kt` pasó a la clase
+abstracta `services/youtube/NewPipeSource.kt` (búsqueda, listas, sugerencias, Historial, Favoritos,
+`resolve`, inicialización de NewPipe). `YouTube` queda solo con lo propio de YouTube. El motor
+`YouTubeEngine` se llama ahora `NewPipeEngine` y recibe la fuente. `SearchKind`, `StoredVideo`,
+`SearchState`, `ListState` y `Collection` ahora son `NewPipeSource.*`. Los nombres de los archivos
+guardados y de los ajustes de YouTube no cambian, así que el Historial y los Favoritos se
+conservan. Detalle en [soundcloud.md](soundcloud.md).
+
+- Cambio de comportamiento: al encender el video, una canción de YouTube que no tiene stream de
+  video ya no se recarga para nada (`videoAvailable` en `NewPipeEngine`).
+
+Commit: pendiente.
+
+## 2026-12-13 — Duraciones de una hora o más como "1h33"
+
+En las filas de resultados, una duración de una hora o más se muestra como "1h33" en lugar de
+"01:33:05" (`badgeDuration` en `ui/view/home/YouTube.kt`), y la etiqueta nunca se parte en varias
+líneas. Se hizo por las portadas cuadradas de SoundCloud ([soundcloud.md](soundcloud.md)), pero
+aplica igual a YouTube.
+
+Commit: pendiente.

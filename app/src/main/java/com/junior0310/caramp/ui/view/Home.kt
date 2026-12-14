@@ -175,6 +175,9 @@ fun HomeView(context: ViewContext) {
     val source by context.core.settings.mediaSource.flow.collectAsState()
     val youtubeTab by context.core.settings.lastYouTubeTab.flow.collectAsState()
     val isYouTube = source == MediaSource.YouTube
+    // BigCar: SoundCloud: same tabs and views as YouTube, on its own NewPipeSource.
+    val soundcloudTab by context.core.settings.lastSoundCloudTab.flow.collectAsState()
+    val isSoundCloud = source == MediaSource.SoundCloud
     // BigCar: internet radio source (tabs: Explore / Recent / Favorites).
     val radioTab by context.core.settings.lastRadioTab.flow.collectAsState()
     val isRadio = source == MediaSource.InternetRadio
@@ -199,6 +202,9 @@ fun HomeView(context: ViewContext) {
                                 isYouTube -> context.core.settings.lastYouTubeTab
                                     .setValue(YouTubePage.Search)
 
+                                isSoundCloud -> context.core.settings.lastSoundCloudTab
+                                    .setValue(YouTubePage.Search)
+
                                 isRadio -> context.core.settings.lastRadioTab
                                     .setValue(RadioPage.Explore)
 
@@ -213,6 +219,7 @@ fun HomeView(context: ViewContext) {
                         label = "home-title",
                         targetState = when {
                             isYouTube -> youtubeTab.label(context)
+                            isSoundCloud -> soundcloudTab.label(context)
                             isRadio -> radioTab.label(context)
                             else -> currentTab.label(context)
                         },
@@ -280,8 +287,10 @@ fun HomeView(context: ViewContext) {
         content = { contentPadding ->
             AnimatedContent(
                 label = "home-content",
-                targetState = when {
+                // BigCar: paired with the source, since YouTube and SoundCloud share the tab values.
+                targetState = source to when {
                     isYouTube -> youtubeTab
+                    isSoundCloud -> soundcloudTab
                     isRadio -> radioTab
                     else -> currentTab
                 },
@@ -292,9 +301,13 @@ fun HomeView(context: ViewContext) {
                     SlideTransition.slideUp.enterTransition()
                         .togetherWith(ScaleTransition.scaleDown.exitTransition())
                 },
-            ) { page ->
+            ) { (pageSource, page) ->
                 if (page is YouTubePage) {
-                    YouTubeView(context, page)
+                    YouTubeView(
+                        context,
+                        if (pageSource == MediaSource.SoundCloud) context.core.soundcloud else context.core.youtube,
+                        page,
+                    )
                 } else if (page is RadioPage) {
                     InternetRadioView(context, page)
                 } else when (page as HomePage) {
@@ -320,7 +333,7 @@ fun HomeView(context: ViewContext) {
                     context,
                     inNowPlaying = false,
                     modifier = Modifier.swipeable(onSwipeUp = {
-                        if (!isYouTube && !isRadio) showTabsSheet = true
+                        if (!isYouTube && !isSoundCloud && !isRadio) showTabsSheet = true
                     }),
                     onReselect = { showTabsSheet = true },
                 )

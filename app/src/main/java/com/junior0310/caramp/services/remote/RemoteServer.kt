@@ -418,7 +418,8 @@ class RemoteServer(private val core: Core) {
 
     private fun play(play: RemotePlay) {
         val ids = play.items.mapNotNull { item ->
-            item.video?.let { core.youtube.adopt(it) } ?: item.station?.let { core.stations.adopt(it) }
+            item.video?.let { core.youtube.adopt(it) ?: core.soundcloud.adopt(it) }
+                ?: item.station?.let { core.stations.adopt(it) }
         }
         if (ids.isEmpty()) return
         _presenting.value = true

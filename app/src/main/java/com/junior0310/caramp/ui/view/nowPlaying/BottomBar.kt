@@ -200,10 +200,12 @@ fun NowPlayingBodyBottomBar(
                         else -> Icon(FaIcons.Star, context.core.t.RadioFavorites)
                     }
                 }
-            } else if (YouTube.isYouTube(song)) {
-                val savedIds by context.core.youtube.saved.collectAsState()
+            } else if (context.core.newPipeSourceOf(song.id) != null) {
+                // BigCar: YouTube or SoundCloud: the star goes to that source's Favorites tab.
+                val online = context.core.newPipeSourceOf(song.id)!!
+                val savedIds by online.saved.collectAsState()
                 val isSaved = song.id in savedIds
-                IconButton(onClick = { context.core.youtube.toggleSaved(song.id) }) {
+                IconButton(onClick = { online.toggleSaved(song.id) }) {
                     when {
                         isSaved -> Icon(
                             FaIcons.StarFilled,

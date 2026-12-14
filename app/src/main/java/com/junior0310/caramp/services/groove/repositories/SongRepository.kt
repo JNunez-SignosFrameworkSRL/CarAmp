@@ -118,10 +118,13 @@ class SongRepository(private val core: Core) {
 
     // BigCar: YouTube results and radio stations are not in the library cache; fall back to them so
     // the queue, Now Playing and the notification resolve them like any song.
-    fun get(id: String): Song? = cache[id] ?: core.youtube.getSong(id) ?: core.stations.getSong(id)
+    // BigCar: SoundCloud results too.
+    fun get(id: String): Song? = cache[id] ?: core.youtube.getSong(id) ?: core.soundcloud.getSong(id)
+        ?: core.stations.getSong(id)
     fun get(ids: List<String>) = ids.mapNotNull { get(it) }
 
     fun getArtworkUri(songId: String): Uri = core.youtube.getThumbnailUri(songId)
+        ?: core.soundcloud.getThumbnailUri(songId)
         ?: core.stations.getFaviconUri(songId)
         ?: get(songId)?.coverFile
         ?.let { core.database.artworkCache.get(it) }?.toUri()

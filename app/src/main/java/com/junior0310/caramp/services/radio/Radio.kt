@@ -298,9 +298,9 @@ class Radio(private val core: Core) : Core.Hooks {
 
     // BigCar: folder jump follows the source that is playing, never forcing local music:
     // local song (or nothing) -> library folder; radio station -> previous / next genre
-    // (Stations.jumpGenre); YouTube video -> nothing (no folders; the buttons dim).
+    // (Stations.jumpGenre); YouTube video / SoundCloud track -> nothing (no folders; the buttons dim).
     fun folderJumpSupported(songId: String? = queue.currentSongId) =
-        songId == null || !songId.startsWith(YouTube.ID_PREFIX)
+        songId == null || core.newPipeSourceOf(songId) == null
 
     private fun jumpToFolder(forward: Boolean) {
         val songId = queue.currentSongId
@@ -389,6 +389,7 @@ class Radio(private val core: Core) : Core.Hooks {
         if (!skipSilence) return
         // BigCar: YouTube streams are remote; scanning would download and decode the whole file.
         if (com.junior0310.caramp.services.youtube.YouTube.isYouTube(uri)) return
+        if (com.junior0310.caramp.services.soundcloud.SoundCloud.isSoundCloud(uri)) return
         // BigCar: radio stations are endless live streams: nothing to scan.
         if (com.junior0310.caramp.services.stations.Stations.isStation(uri)) return
         if (SilenceScanner.cached(songId) != null) {

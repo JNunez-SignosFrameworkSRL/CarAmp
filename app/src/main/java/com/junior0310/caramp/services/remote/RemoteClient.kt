@@ -85,6 +85,7 @@ class RemoteClient(private val core: Core) {
     }
 
     private fun autoSend() {
+        if (!core.settings.remoteControl.value) return
         val device = _connected.value ?: return
         // Never to itself (the same device acting as box and remote would loop).
         if (device.id == core.settings.remoteDeviceId.value) return
@@ -316,7 +317,7 @@ class RemoteClient(private val core: Core) {
             val at = items.indexOfFirst { it.first == current }
             if (at < 0) return@withContext null
             val currentId = queue[current]
-            val position = if (currentId.startsWith(YouTube.ID_PREFIX)) {
+            val position = if (core.newPipeSourceOf(currentId) != null) {
                 core.radio.currentPlaybackPosition?.played ?: 0L
             } else {
                 0L
@@ -340,14 +341,16 @@ class RemoteClient(private val core: Core) {
     }
 
     private fun itemOf(songId: String): RemoteItem? = when {
-        songId.startsWith(YouTube.ID_PREFIX) -> core.youtube.storedVideoOf(songId)?.let { RemoteItem(video = it) }
+        // BigCar: SoundCloud tracks travel the same way as YouTube videos.
+        core.newPipeSourceOf(songId) != null ->
+            core.newPipeSourceOf(songId)?.storedVideoOf(songId)?.let { RemoteItem(video = it) }
         Stations.isStationId(songId) -> core.stations.getStation(songId)?.let { RemoteItem(station = it) }
         else -> null
     }
 
     /** Whether what plays here right now can be sent to a box. */
     fun canSendCurrent(songId: String?): Boolean =
-        songId != null && (songId.startsWith(YouTube.ID_PREFIX) || Stations.isStationId(songId))
+        songId != null && (core.newPipeSourceOf(songId) != null || Stations.isStationId(songId))
 
     fun artworkUrl(state: RemoteState): String? {
         val device = _connected.value ?: return null

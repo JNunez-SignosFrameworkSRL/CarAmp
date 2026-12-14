@@ -171,3 +171,31 @@ Commit: d91887f.
   de probar con la caja real.
 
 Commit: d91887f.
+
+## 2026-12-13 — Interruptor principal "Activar control remoto"
+
+Arriba de **Configuración → Control remoto** hay un interruptor principal
+(`Settings.remoteControl`, clave `remote_control`, por defecto activado). Apagado:
+
+- El resto de la pantalla (Controlar una TV, Permitir control desde el teléfono, etc.) se oculta.
+- **Reproducir en TV** desaparece del menú ⋮ de Ahora suena, junto con su separador.
+- El servidor se detiene aunque "Permitir control desde el teléfono" siga marcado: `Core` arranca
+  el servidor con `combine(remoteControl, remoteServer) { a, b -> a && b }`.
+- El teléfono se desvincula de la TV (`remoteClient.disconnect()`) y `RemoteClient.autoSend()` no
+  envía nada.
+
+Al volver a encenderlo, los demás ajustes quedan como estaban (no se borran).
+
+| Archivo                                  | Cambio                                                  |
+| ---------------------------------------- | ------------------------------------------------------- |
+| `services/Settings.kt`                   | `remoteControl`                                         |
+| `ui/view/settings/RemoteSettingsView.kt` | Interruptor arriba; el resto solo si está activado      |
+| `ui/view/nowPlaying/AppBar.kt`           | "Reproducir en TV" y su separador solo si está activado |
+| `Core.kt`                                | Servidor según ambos ajustes; desvincular al apagar     |
+| `services/remote/RemoteClient.kt`        | `autoSend()` sale si está apagado                       |
+| `i18n/*.toml`, `.phrasey/schema.toml`    | `RemoteControlEnable`                                   |
+
+**Verificación (teléfono):** apagado oculta los demás ajustes y quita "Reproducir en TV" del ⋮ sin
+dejar separador suelto; encendido los vuelve a mostrar.
+
+Commit: pendiente.
