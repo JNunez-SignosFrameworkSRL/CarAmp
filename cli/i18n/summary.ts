@@ -33,18 +33,18 @@ const start = async () => {
     await fs.writeFile(
         mdPath,
         `
-# Symphony i18n
+# CarAmp i18n
 
 > Last updated at ${new Date().toLocaleString()}
 
-Read [Translations Guide](https://github.com/zyrouge/symphony/wiki/Translations-Guide) on how Symphony handles localization.
+Read [Translations Guide](https://github.com/zyrouge/caramp/wiki/Translations-Guide) on how CarAmp handles localization.
 
 | Status | Locale | % Translated |
 | --- | --- | --- |
 ${Object.entries(summary.individual)
     .map(([locale, x]) => {
         const status = x.set.percent === 100 ? "✅" : "⚠️";
-        const url = `https://github.com/zyrouge/symphony/blob/main/i18n/${locale}.toml`;
+        const url = `https://github.com/zyrouge/caramp/blob/main/i18n/${locale}.toml`;
         const percentage = `${x.set.percent.toFixed(1)}%`;
         return `| ${status} | [\`${locale}\`](${url}) | ${percentage} |`;
     })

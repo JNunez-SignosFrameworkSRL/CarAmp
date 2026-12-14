@@ -2,8 +2,8 @@
 // Created by Zyrouge on 26-Dec-24.
 //
 
-#ifndef SYMPHONY_TAGLIBHELPER_H
-#define SYMPHONY_TAGLIBHELPER_H
+#ifndef METAPHONY_TAGLIBHELPER_H
+#define METAPHONY_TAGLIBHELPER_H
 
 #include "audioproperties.h"
 #include "tfile.h"
@@ -27,4 +27,4 @@ namespace TagLibHelper {
             TagLib::AudioProperties::ReadStyle audioPropertiesStyle);
 }
 
-#endif //SYMPHONY_TAGLIBHELPER_H
+#endif //METAPHONY_TAGLIBHELPER_H

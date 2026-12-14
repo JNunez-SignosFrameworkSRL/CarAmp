@@ -1,5 +1,5 @@
 {
-    "name": "@zyrouge/symphony-cli",
+    "name": "@zyrouge/caramp-cli",
     "version": "0.0.0",
     "private": true,
     "scripts": {
@@ -21,7 +21,7 @@
     },
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/zyrouge/symphony.git"
+        "url": "git+https://github.com/zyrouge/caramp.git"
     },
     "author": "Zyrouge",
     "license": "AGPL-3.0",

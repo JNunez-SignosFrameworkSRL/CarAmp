@@ -4,8 +4,10 @@ plugins {
 }
 
 android {
-    namespace = "me.zyrouge.symphony.metaphony"
+    namespace = "com.junior0310.metaphony"
     compileSdk = libs.versions.compile.sdk.get().toInt()
+    // BigCar: NDK relocated to an ASCII path (user home contains non-ASCII chars that break Clang/libc++).
+    ndkPath = "C:\\Android\\ndk\\27.0.12077973"
 
     defaultConfig {
         minSdk = libs.versions.min.sdk.get().toInt()
@@ -16,6 +18,10 @@ android {
             cmake {
                 cppFlags("")
             }
+        }
+        ndk {
+            // BigCar: arm64 (phone + car head unit) and armeabi-v7a (32-bit Android TV box).
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 

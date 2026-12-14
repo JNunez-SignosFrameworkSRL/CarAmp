@@ -762,3 +762,556 @@ name = "KeepScreenAwakeOnLyrics"
 
 [[keys]]
 name = "MinSongDurationFilter"
+
+[[keys]]
+name = "Suggested"
+
+[[keys]]
+name = "Favorites"
+
+[[keys]]
+name = "IconStyle"
+
+[[keys]]
+name = "SelectMediaFolder"
+
+[[keys]]
+name = "SelectBetween2And8Tabs"
+
+[[keys]]
+name = "TextAndUiSizes"
+
+[[keys]]
+name = "Brightness"
+
+[[keys]]
+name = "BrightnessBar"
+
+[[keys]]
+name = "BrightnessControl"
+
+[[keys]]
+name = "AppBrightness"
+
+[[keys]]
+name = "ScreenBrightness"
+
+# BigCar: YouTube search tab.
+[[keys]]
+name = "YouTube"
+
+[[keys]]
+name = "SearchYouTube"
+
+[[keys]]
+name = "YouTubeHint"
+
+[[keys]]
+name = "YouTubeSearchFailed"
+
+[[keys]]
+name = "Search"
+
+[[keys]]
+name = "Retry"
+
+# BigCar: A build (sources navigation, fullscreen video, Waze, floating controls).
+[[keys]]
+name = "LocalMedia"
+
+[[keys]]
+name = "Local"
+
+[[keys]]
+name = "Sources"
+
+[[keys]]
+name = "History"
+
+[[keys]]
+name = "ComingLater"
+
+[[keys]]
+name = "InternetRadio"
+
+[[keys]]
+name = "YouTubeHistoryEmpty"
+
+[[keys]]
+name = "ClearHistory"
+
+[[keys]]
+name = "Waze"
+
+[[keys]]
+name = "VideoFit"
+
+[[keys]]
+name = "VideoFill"
+
+[[keys]]
+name = "FloatingControls"
+
+[[keys]]
+name = "FloatingControlsDesc"
+
+[[keys]]
+name = "FloatingControlsPermission"
+
+# BigCar: YouTube suggestions, spectrum shapes and menus, Tree folder browser.
+[[keys]]
+name = "YouTubeSuggestions"
+
+[[keys]]
+name = "FolderUp"
+
+[[keys]]
+name = "SpectrumTapToEnable"
+
+[[keys]]
+name = "SpectrumStyleTitle"
+
+[[keys]]
+name = "SpectrumShapeTitle"
+
+[[keys]]
+name = "SpectrumColorsTitle"
+
+[[keys]]
+name = "SpectrumOptionsTitle"
+
+[[keys]]
+name = "SpectrumCycleTitle"
+
+[[keys]]
+name = "SpectrumBarsX"
+parameters = ["x"]
+
+[[keys]]
+name = "SpectrumSensitivityX"
+parameters = ["x"]
+
+[[keys]]
+name = "SpectrumBottomGapX"
+parameters = ["x"]
+
+[[keys]]
+name = "SpectrumChangeEveryX"
+parameters = ["x"]
+
+[[keys]]
+name = "SpectrumImage"
+
+[[keys]]
+name = "SpectrumRounded"
+
+[[keys]]
+name = "SpectrumSquare"
+
+[[keys]]
+name = "SpectrumPeak"
+
+[[keys]]
+name = "SpectrumMirrorV"
+
+[[keys]]
+name = "SpectrumMirrorH"
+
+[[keys]]
+name = "SpectrumRandom"
+
+[[keys]]
+name = "SpectrumCycleFixed"
+
+[[keys]]
+name = "SpectrumCyclePerSong"
+
+[[keys]]
+name = "SpectrumCyclePerTime"
+
+[[keys]]
+name = "SpectrumShapeBars"
+
+[[keys]]
+name = "SpectrumShapeWave"
+
+[[keys]]
+name = "SpectrumShapeGlow"
+
+[[keys]]
+name = "SpectrumShapeRibbons"
+
+[[keys]]
+name = "SpectrumShapeNeedles"
+
+[[keys]]
+name = "SpectrumShapeScope"
+
+[[keys]]
+name = "SpectrumShapeLed"
+
+[[keys]]
+name = "SpectrumShapeSkyline"
+
+[[keys]]
+name = "SpectrumShapeRingBars"
+
+[[keys]]
+name = "SpectrumShapeRingDots"
+
+[[keys]]
+name = "SpectrumShapeOrbit"
+
+[[keys]]
+name = "SpectrumShapeHalo"
+
+[[keys]]
+name = "SpectrumColorAccent"
+
+[[keys]]
+name = "SpectrumColorFire"
+
+[[keys]]
+name = "SpectrumColorIce"
+
+[[keys]]
+name = "SpectrumColorNeon"
+
+[[keys]]
+name = "SpectrumColorSunset"
+
+[[keys]]
+name = "SpectrumColorAurora"
+
+[[keys]]
+name = "SpectrumColorOcean"
+
+[[keys]]
+name = "SpectrumColorMono"
+
+[[keys]]
+name = "SpectrumColorHot"
+
+[[keys]]
+name = "SpectrumColorCandy"
+
+[[keys]]
+name = "SpectrumColorLime"
+
+[[keys]]
+name = "SpectrumColorEmerald"
+
+[[keys]]
+name = "SpectrumColorSky"
+
+[[keys]]
+name = "SpectrumColorIndigo"
+
+[[keys]]
+name = "SpectrumColorViolet"
+
+[[keys]]
+name = "SpectrumColorMagenta"
+
+[[keys]]
+name = "SpectrumColorCoral"
+
+[[keys]]
+name = "SpectrumColorGold"
+
+[[keys]]
+name = "SpectrumColorSlate"
+
+[[keys]]
+name = "SpectrumColorPastel"
+
+# BigCar: Text & UI sizes dialog (slider labels, now-playing title size).
+[[keys]]
+name = "SizeFont"
+
+[[keys]]
+name = "SizeContent"
+
+[[keys]]
+name = "SizeButtons"
+
+[[keys]]
+name = "SizeNowPlayingTitle"
+
+# BigCar: Now Playing button shape.
+[[keys]]
+name = "ButtonShape"
+
+[[keys]]
+name = "ButtonShapeCircle"
+
+[[keys]]
+name = "ButtonShapeRoundedRect"
+
+# BigCar: internet radio source (Radio Browser).
+[[keys]]
+name = "Radio"
+
+[[keys]]
+name = "RadioExplore"
+
+[[keys]]
+name = "RadioRecent"
+
+[[keys]]
+name = "RadioFavorites"
+
+[[keys]]
+name = "SearchStations"
+
+[[keys]]
+name = "RadioSearchFailed"
+
+[[keys]]
+name = "RadioRecentEmpty"
+
+[[keys]]
+name = "RadioFavoritesEmpty"
+
+[[keys]]
+name = "RadioLive"
+
+# BigCar: internet radio genre tiles and country picker.
+[[keys]]
+name = "GenreSalsa"
+
+[[keys]]
+name = "GenreBachata"
+
+[[keys]]
+name = "GenreMerengue"
+
+[[keys]]
+name = "GenreReggaeton"
+
+[[keys]]
+name = "GenreCumbia"
+
+[[keys]]
+name = "GenreTropical"
+
+[[keys]]
+name = "GenreBallads"
+
+[[keys]]
+name = "GenrePop"
+
+[[keys]]
+name = "GenreRock"
+
+[[keys]]
+name = "GenreHipHop"
+
+[[keys]]
+name = "GenreElectronic"
+
+[[keys]]
+name = "GenreJazz"
+
+[[keys]]
+name = "GenreClassical"
+
+[[keys]]
+name = "GenreOldies"
+
+[[keys]]
+name = "GenreChristian"
+
+[[keys]]
+name = "GenreNews"
+
+[[keys]]
+name = "RadioGenres"
+
+[[keys]]
+name = "RadioChooseCountry"
+
+[[keys]]
+name = "RadioWorldwide"
+
+[[keys]]
+name = "RadioAutoCountryX"
+parameters = ["x"]
+
+[[keys]]
+name = "RadioFilterCountries"
+
+[[keys]]
+name = "RadioTopInX"
+parameters = ["x"]
+
+[[keys]]
+name = "RadioTopWorldwide"
+
+[[keys]]
+name = "RadioXStations"
+parameters = ["x"]
+
+[[keys]]
+name = "RadioSearchWorldwide"
+
+# BigCar: CarAmp keyboard (IME).
+[[keys]]
+name = "Keyboard"
+
+[[keys]]
+name = "KeyboardEnable"
+
+[[keys]]
+name = "KeyboardStatusDefault"
+
+[[keys]]
+name = "KeyboardStatusEnabled"
+
+[[keys]]
+name = "KeyboardStatusOff"
+
+[[keys]]
+name = "KeyboardChoose"
+
+[[keys]]
+name = "KeyboardChooseHint"
+
+[[keys]]
+name = "KeyboardKeyHeight"
+
+[[keys]]
+name = "KeyboardTextSize"
+
+[[keys]]
+name = "KeyboardVibrate"
+
+[[keys]]
+name = "KeyboardPreview"
+
+# BigCar: CarAmp keyboard (IME).
+[[keys]]
+name = "KeyboardRestoreHint"
+
+# BigCar: phone remote control of a CarAmp TV box.
+[[keys]]
+name = "RemoteControl"
+
+[[keys]]
+name = "RemoteControlOther"
+
+[[keys]]
+name = "RemoteControlOtherHint"
+
+[[keys]]
+name = "RemoteAllow"
+
+[[keys]]
+name = "RemoteAllowHint"
+
+[[keys]]
+name = "RemoteThisAddress"
+
+[[keys]]
+name = "RemoteForgetPhones"
+
+[[keys]]
+name = "RemoteForgetPhonesHint"
+
+[[keys]]
+name = "RemoteForgetPhonesDone"
+
+[[keys]]
+name = "RemoteSearching"
+
+[[keys]]
+name = "RemoteSearchingHint"
+
+[[keys]]
+name = "RemoteAddressHint"
+
+[[keys]]
+name = "RemoteConnect"
+
+[[keys]]
+name = "RemoteDisconnect"
+
+[[keys]]
+name = "RemotePair"
+
+[[keys]]
+name = "RemotePairHint"
+
+[[keys]]
+name = "RemotePairCode"
+
+[[keys]]
+name = "RemotePairCodeHint"
+
+[[keys]]
+name = "RemoteWrongCode"
+
+[[keys]]
+name = "RemoteUnreachable"
+
+[[keys]]
+name = "RemoteNotFound"
+
+[[keys]]
+name = "RemoteSend"
+
+[[keys]]
+name = "RemoteSendUnsupported"
+
+[[keys]]
+name = "RemoteSent"
+
+[[keys]]
+name = "RemoteNothingPlaying"
+
+# BigCar: YouTube search kinds (videos / songs / playlists / albums).
+[[keys]]
+name = "YouTubeVideos"
+
+# BigCar: short YouTube Playlists chip; list thumbnail size.
+[[keys]]
+name = "YouTubeKindPlaylists"
+
+[[keys]]
+name = "SizeThumbnails"
+
+# BigCar: Now Playing menu (play on TV, visualization mode, more options).
+[[keys]]
+name = "Visualization"
+
+[[keys]]
+name = "VisualizationVideo"
+
+[[keys]]
+name = "VisualizationSpectrum"
+
+[[keys]]
+name = "VisualizationBoth"
+
+[[keys]]
+name = "VisualizationNone"
+
+[[keys]]
+name = "PlayOnTv"
+
+[[keys]]
+name = "MoreOptions"
+
+# BigCar: YouTube Favorites tab (was Saved / bookmark).
+[[keys]]
+name = "YouTubeFavorites"
+
+[[keys]]
+name = "YouTubeFavoritesEmpty"
+
+# BigCar: rail Nav button (Waze / Google Maps).
+[[keys]]
+name = "Nav"
+
+[[keys]]
+name = "GoogleMaps"

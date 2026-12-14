@@ -20,7 +20,7 @@ JNI_OnLoad(JavaVM *vm, void *) {
         return JNI_ERR;
     }
     const auto _audioMetadataParserClass = env->FindClass(
-            "me/zyrouge/symphony/metaphony/AudioMetadataParser");
+            "com/junior0310/metaphony/AudioMetadataParser");
     audioMetadataParserClass = reinterpret_cast<jclass>(env->NewGlobalRef(
             _audioMetadataParserClass));
     audioMetadataParserPutTagMethodId = env->GetMethodID(
@@ -50,7 +50,7 @@ JNI_OnUnload(JavaVM *vm, void *) {
 }
 
 JNIEXPORT jboolean JNICALL
-Java_me_zyrouge_symphony_metaphony_AudioMetadataParser_readMetadata(
+Java_com_junior0310_metaphony_AudioMetadataParser_readMetadata(
         JNIEnv *env,
         jobject thiz,
         jstring filename,

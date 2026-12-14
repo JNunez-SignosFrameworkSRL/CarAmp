@@ -30,7 +30,7 @@ async function createTranslationsKt(phrasey, state, log) {
         a.locale.display.localeCompare(b.locale.display),
     );
     const content = `
-package io.github.zyrouge.symphony.services.i18n
+package com.junior0310.caramp.services.i18n
 
 @Suppress("ClassName")
 open class _Translations {
@@ -74,23 +74,25 @@ async function createTranslationKt(phrasey, state, log) {
      */
     const dynamicKeys = [];
 
+    // BigCar: keys are exposed through a Map instead of a @Serializable data class — with 255+
+    // keys the generated synthetic constructor (fields + bitmask ints + marker) exceeds Android's
+    // 255-argument method limit and the class is rejected with a VerifyError at runtime.
     for (const x of state.getSchema().z.keys) {
-        containerKeys.push(`        val ${x.name}: String,`);
         if (x.parameters && x.parameters.length > 0) {
             const params = x.parameters.map((x) => `${x}: String`).join(", ");
             const callArgs = x.parameters.join(", ");
             dynamicKeys.push(
-                `    fun ${x.name}(${params}): String = container.keys.${x.name}.format(${callArgs})`,
+                `    fun ${x.name}(${params}): String = (container.keys["${x.name}"] ?: "${x.name}").format(${callArgs})`,
             );
         } else {
             staticKeys.push(
-                `    val ${x.name}: String get() = container.keys.${x.name}`,
+                `    val ${x.name}: String get() = container.keys["${x.name}"] ?: "${x.name}"`,
             );
         }
     }
 
     const content = `
-package io.github.zyrouge.symphony.services.i18n
+package com.junior0310.caramp.services.i18n
 
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
@@ -99,7 +101,7 @@ import kotlinx.serialization.Serializable
 open class _Translation(private val container: _Container) {
     @Immutable
     @Serializable
-    data class _Container(val locale: _Locale, val keys: _Keys)
+    data class _Container(val locale: _Locale, val keys: Map<String, String>)
 
     @Immutable
     @Serializable
@@ -108,12 +110,6 @@ open class _Translation(private val container: _Container) {
         val native: String,
         val code: String,
         val direction: String,
-    )
-
-    @Immutable
-    @Serializable
-    data class _Keys(
-${containerKeys.join("\n")}
     )
 
     val LocaleDisplayName: String get() = container.locale.display

@@ -1,0 +1,77 @@
+package com.junior0310.caramp.services.remote
+
+import com.junior0310.caramp.services.stations.Stations
+import com.junior0310.caramp.services.youtube.YouTube
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+// BigCar: phone remote control. JSON messages between CarAmp on the phone (RemoteClient) and
+// CarAmp on a TV box (RemoteServer), over plain HTTP on the local Wi-Fi.
+//
+//   GET  /info                 -> RemoteInfo                    (no token)
+//   POST /pair/request         -> shows a pairing code on the TV (no token)
+//   POST /pair  RemotePair     -> RemotePairResult with a token (no token)
+//   GET  /state                -> RemoteState
+//   POST /cmd   RemoteCommand  -> RemoteState
+//   POST /play  RemotePlay     -> RemoteState
+//   GET  /art?s=<songId>&t=<token> -> the artwork (image bytes or a redirect)
+//
+// Every call but /info and /pair* needs the token in the X-CarAmp-Token header (or t= for /art).
+object RemoteProtocol {
+    const val SERVICE_TYPE = "_caramp._tcp."
+    const val TXT_ID = "id"
+    const val DEFAULT_PORT = 47231
+    const val TOKEN_HEADER = "X-CarAmp-Token"
+
+    val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+}
+
+@Serializable
+data class RemoteInfo(val id: String, val name: String)
+
+@Serializable
+data class RemotePair(val code: String, val phone: String = "")
+
+@Serializable
+data class RemotePairResult(val token: String)
+
+@Serializable
+data class RemoteState(
+    val songId: String? = null,
+    val title: String? = null,
+    val artist: String? = null,
+    val playing: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val live: Boolean = false,
+    val canFolder: Boolean = false,
+    val volume: Float = 1f,
+    val queueIndex: Int = -1,
+    val queueSize: Int = 0,
+)
+
+@Serializable
+data class RemoteCommand(val action: String, val value: Double = 0.0) {
+    companion object {
+        const val TOGGLE = "toggle"
+        const val PREVIOUS = "previous"
+        const val NEXT = "next"
+        const val FOLDER_PREVIOUS = "folder_previous"
+        const val FOLDER_NEXT = "folder_next"
+        const val SEEK = "seek"
+        const val VOLUME = "volume"
+    }
+}
+
+/** One queue item the phone sends to play on the box: a YouTube video or a radio station. */
+@Serializable
+data class RemoteItem(
+    val video: YouTube.StoredVideo? = null,
+    val station: Stations.Station? = null,
+)
+
+@Serializable
+data class RemotePlay(val items: List<RemoteItem>, val index: Int, val positionMs: Long = 0)

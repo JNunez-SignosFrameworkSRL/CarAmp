@@ -11,10 +11,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // BigCar: NewPipeExtractor (YouTube) is published on JitPack only.
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.TeamNewPipe") }
+        }
     }
 }
 
-rootProject.name = "Symphony"
+rootProject.name = "CarAmp"
 
 include(":app")
 include(":metaphony")

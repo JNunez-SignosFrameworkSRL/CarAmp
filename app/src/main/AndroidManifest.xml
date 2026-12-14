@@ -6,20 +6,51 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- BigCar: RECORD_AUDIO is required by android.media.audiofx.Visualizer to read the
+         output-mix FFT for the spectrum. MODIFY_AUDIO_SETTINGS is needed to attach effects. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- BigCar: "Screen" brightness mode writes the unit's system brightness. Special permission,
+         granted once by the user via the ACTION_MANAGE_WRITE_SETTINGS screen. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- BigCar: floating play controls over other apps (Waze) while CarAmp is hidden. Special
+         permission, granted once by the user from the "display over other apps" screen. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- BigCar: Android TV box (home-screen entry). Neither a TV nor a touchscreen is required, so
+         the same APK installs on the phone, the car and the box. -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+
+    <!-- BigCar: lets the rail find Waze / Google Maps for its Nav button (package visibility, Android 11+). -->
+    <queries>
+        <package android:name="com.waze" />
+        <package android:name="com.google.android.apps.maps" />
+    </queries>
 
     <application
         android:allowBackup="true"
+        android:banner="@drawable/tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Symphony"
+        android:theme="@style/Theme.CarAmp"
+        android:usesCleartextTraffic="true"
         tools:targetApi="tiramisu">
+        <!-- BigCar: usesCleartextTraffic because many internet radio stations only stream over
+             plain http:// (any host), which Android blocks by default. -->
         <activity
             android:name=".MainActivity"
-            android:theme="@style/Theme.Symphony.SplashScreen"
+            android:theme="@style/Theme.CarAmp.SplashScreen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTask"
@@ -27,6 +58,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <!-- BigCar: also listed on the Android TV home screen. -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
             <meta-data
@@ -39,5 +72,20 @@
             android:name=".services.radio.RadioNotificationService"
             android:foregroundServiceType="mediaPlayback"
             android:stopWithTask="true" />
+
+        <!-- BigCar: CarAmp keyboard. The user enables it in Android settings (Languages &amp; input)
+             and can then make it the system default keyboard. -->
+        <service
+            android:name=".services.keyboard.CarKeyboardService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/car_keyboard" />
+        </service>
     </application>
 </manifest>

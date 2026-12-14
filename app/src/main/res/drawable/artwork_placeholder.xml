@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BigCar / CarAmp: default artwork shown when a song/folder has no cover.
+     Matches the app icon — fiery orange gradient with 7 centered white bars. In fullscreen the
+     view auto-switches to spectrum-only when a song has no cover, so this only shows in the
+     gallery / normal now-playing view. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="0"
+                android:endX="54"
+                android:endY="108"
+                android:startColor="#FFB020"
+                android:centerColor="#FF5A00"
+                android:endColor="#8A1500" />
+        </aapt:attr>
+    </path>
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:pathData="M14,62 L14,46 M24,67 L24,41 M34,74 L34,34 M44,82 L44,26 M54,90 L54,18 M64,82 L64,26 M74,74 L74,34 M84,67 L84,41 M94,62 L94,46" />
+</vector>

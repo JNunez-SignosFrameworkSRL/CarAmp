@@ -1,0 +1,151 @@
+package com.junior0310.caramp
+
+import android.app.Application
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.junior0310.caramp.services.AppMeta
+import com.junior0310.caramp.services.Permissions
+import com.junior0310.caramp.services.Settings
+import com.junior0310.caramp.services.database.Database
+import com.junior0310.caramp.services.groove.Groove
+import com.junior0310.caramp.services.i18n.Translator
+import com.junior0310.caramp.services.radio.Radio
+import com.junior0310.caramp.services.remote.RemoteClient
+import com.junior0310.caramp.services.remote.RemoteServer
+import com.junior0310.caramp.services.FloatingControls
+import com.junior0310.caramp.services.stations.Stations
+import com.junior0310.caramp.services.youtube.YouTube
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class Core(application: Application) : AndroidViewModel(application), Core.Hooks {
+    interface Hooks {
+        fun onCoreReady() {}
+        fun onCoreDestroy() {}
+        fun onCoreActivityReady() {}
+        fun onCoreActivityPause() {}
+        fun onCoreActivityDestroy() {}
+    }
+
+    val permission = Permissions(this)
+    val settings = Settings(this)
+    val database = Database(this)
+    // BigCar: YouTube search + streams (transient songs outside the local library). Created before
+    // groove because SongRepository.get falls back to it.
+    val youtube = YouTube(this)
+    // BigCar: internet radio stations (same transient-song approach as YouTube).
+    val stations = Stations(this)
+    val groove = Groove(this)
+    val radio = Radio(this)
+    // BigCar: play controls over other apps (Waze) while CarAmp is hidden.
+    val floatingControls = FloatingControls(this)
+    // BigCar: phone remote control: the server lets phones drive this device (TV box); the client
+    // drives a box from this phone.
+    val remoteServer = RemoteServer(this)
+    val remoteClient = RemoteClient(this)
+    val translator = Translator(this)
+
+    var t by mutableStateOf(translator.getCurrentTranslation())
+
+    val applicationContext get() = getApplication<Application>().applicationContext
+    var closeApp: (() -> Unit)? = null
+    private var isReady = false
+    private var hooks = listOf(this, radio, groove)
+
+    internal fun emitReady() {
+        if (isReady) {
+            return
+        }
+        isReady = true
+        notifyHooks { onCoreReady() }
+    }
+
+    internal fun emitDestroy() {
+        notifyHooks { onCoreDestroy() }
+    }
+
+    internal fun emitActivityReady() {
+        emitReady()
+        notifyHooks { onCoreActivityReady() }
+    }
+
+    internal fun emitActivityPause() {
+        notifyHooks { onCoreActivityPause() }
+    }
+
+    internal fun emitActivityDestroy() {
+        notifyHooks { onCoreActivityDestroy() }
+    }
+
+    override fun onCoreReady() {
+        recordYouTubeHistory()
+        checkVersion()
+        // BigCar: run the remote-control server while its setting is on.
+        viewModelScope.launch {
+            settings.remoteServer.flow.collect { on ->
+                try {
+                    if (on) remoteServer.start() else remoteServer.stop()
+                } catch (err: Exception) {
+                    com.junior0310.caramp.utils.Logger.error("Core", "remote server failed", err)
+                }
+            }
+        }
+        viewModelScope.launch {
+            translator.onChange { nTranslation ->
+                t = nTranslation
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        remoteServer.stop()
+        remoteClient.release()
+        emitDestroy()
+    }
+
+    private fun notifyHooks(fn: Hooks.() -> Unit) {
+        hooks.forEach { fn.invoke(it) }
+    }
+
+    // BigCar: a YouTube video that becomes the current song goes to the YouTube History tab. Done on
+    // Started (not when the engine prepares) because the next song is pre-prepared before it plays.
+    private fun recordYouTubeHistory() {
+        radio.onUpdate.subscribe { event ->
+            if (event == Radio.Events.Player.Started) {
+                radio.queue.currentSongId?.let {
+                    youtube.recordPlayed(it)
+                    stations.recordPlayed(it)
+                }
+            }
+        }
+    }
+
+    private fun checkVersion() {
+        if (!settings.checkForUpdates.value) {
+            return
+        }
+        viewModelScope.launch {
+            val latestVersion = withContext(Dispatchers.IO) {
+                AppMeta.fetchLatestVersion()
+            }
+            if (latestVersion == null) {
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                if (settings.showUpdateToast.value && AppMeta.version != latestVersion) {
+                    Toast.makeText(
+                        applicationContext,
+                        t.NewVersionAvailableX(latestVersion),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
+}
