@@ -1,0 +1,45 @@
+# Historial de versiones de CarAmp. Se publica en la carpeta de releases de Nextcloud y la app lo
+# muestra en "Nueva versión disponible" y en "Historial de actualizaciones".
+# Formato: una línea con solo la versión (YY.MDD.HHMM) y debajo sus cambios, uno por línea con "- ".
+# La más nueva arriba. Las líneas que empiezan con "#" no se muestran.
+
+26.1216.0033
+- Nueva lista oculta "Arreglos pendientes": mantener presionado 5 s Configuración → Actualizaciones para anotar arreglos, verlos, editarlos o borrarlos.
+
+26.1215.2358
+- El menú ⋮ de Reproduciendo (Reproducir en la TV, Visualización…) y el menú del botón Nav respetan el tamaño de letra y de la interfaz.
+
+26.1215.0101
+- Versión de prueba de la actualización en la TV, sin cambios visibles.
+
+26.1215.0029
+- Versión de prueba de la actualización, sin cambios visibles.
+
+26.1215.0017
+- Corregido: al tocar Actualizar, CarAmp se cerraba con una pantalla de error roja mientras descargaba.
+- En la ventana de nueva versión, la versión nueva usa el mismo tamaño de letra que el título.
+- En Configuración, el grupo dice solo "Actualizaciones", sin la versión debajo.
+
+26.1215.0005
+- Menú ⋮ más simple: "Buscar actualizaciones" e "Historial" quedan solo en Configuración → Actualizaciones.
+- La versión queda al final del menú ⋮, separada por una línea.
+
+26.1214.2353
+- La ventana de nueva versión muestra la versión nueva bajo el título, la versión actual y las novedades.
+- Nuevo "Historial de actualizaciones" en el menú ⋮ y en Configuración.
+- Configuración tiene el grupo "Actualizaciones": buscar al abrir, buscar ahora, historial y versión.
+
+26.1214.2340
+- Las actualizaciones se leen por un enlace de solo lectura de la carpeta de Nextcloud.
+
+26.1214.2309
+- Menú ⋮: "Buscar actualizaciones" y "Versión" (información de la versión instalada).
+
+26.1214.2247
+- Versión de prueba de la actualización automática, sin cambios visibles.
+
+26.1214.2242
+- Primera versión release: se actualiza sola desde la carpeta de Nextcloud.
+- La versión es la fecha y hora de compilación (YY.MDD.HHMM).
+- Sugerencias de YouTube y SoundCloud sin fin: al bajar se cargan más.
+- Control remoto de la TV: la TV muestra solo el video a pantalla completa y sin trabas.

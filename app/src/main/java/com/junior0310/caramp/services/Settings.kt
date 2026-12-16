@@ -257,6 +257,8 @@ class Settings(private val core: Core) {
     val lastDisabledTreePaths = StringSetEntry("last_disabled_tree_paths", emptySet())
     // BigCar: folder open in the Tree tab browser, relative to the library root ("a/b/c").
     val treeBrowserPath = NullableStringEntry("tree_browser_path")
+    // BigCar: pending-fixes changes not uploaded yet (JSON list; see services/PendingFixes.kt).
+    val pendingFixesQueue = NullableStringEntry("pending_fixes_queue")
     val previousSongQueue = object : Entry<RadioQueue.Serialized?>("previous_song_queue") {
         override fun getValueInternal() = getSharedPreferences().getString(key, null)?.let {
             RadioQueue.Serialized.parse(it)
@@ -277,7 +279,9 @@ class Settings(private val core: Core) {
     // BigCar: when false, the library loads instantly from the cache on startup (no filesystem scan).
     // New/removed files are then only picked up via a manual Rescan. When true, scans every startup.
     val scanOnStartup = BooleanEntry("scan_on_startup", false)
-    val checkForUpdates = BooleanEntry("check_for_updates", false)
+    // BigCar: on by default (key renamed so it reaches everyone): look for a new release in the
+    // Nextcloud folder on startup.
+    val checkForUpdates = BooleanEntry("check_for_updates_v2", true)
     val fadePlayback = BooleanEntry("fade_playback", false)
     val requireAudioFocus = BooleanEntry("require_audio_focus", true)
     val ignoreAudioFocusLoss = BooleanEntry("ignore_audio_focus_loss", false)

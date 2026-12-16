@@ -163,6 +163,8 @@ const MAP = {
     TextFormat: ["font-case"],
     Tune: ["sliders"],
     Update: ["clock-rotate-left"],
+    // BigCar: menu -> "Buscar actualizaciones" (the clock arrow above is the history).
+    CheckUpdates: ["cloud-arrow-down"],
     Speed: ["gauge-high"],
     Timer: ["timer"],
     // BigCar: sources navigation, fullscreen video and Waze (A build).

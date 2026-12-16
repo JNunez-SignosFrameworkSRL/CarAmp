@@ -3,6 +3,7 @@ package com.junior0310.caramp.ui.view
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.foundation.layout.Box
+import com.junior0310.caramp.ui.components.UpdateDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -195,11 +196,17 @@ fun BaseView(core: Core, activity: MainActivity) {
                 baseComposable<RemoteViewRoute> {
                     RemoteView(context)
                 }
+                // BigCar: hidden list of fixes to do (hold Settings -> Actualizaciones for 5 s).
+                baseComposable<PendingFixesViewRoute> {
+                    PendingFixesView(context)
+                }
                 }
             }
             BrightnessHost(context)
             // BigCar: on a TV box, the code a phone must type to pair (remote control).
             RemotePairingOverlay(context)
+            // BigCar: "New version available" (self-update from the Nextcloud release folder).
+            UpdateDialog(context)
         }
     }
 }

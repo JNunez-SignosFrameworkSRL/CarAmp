@@ -1,5 +1,6 @@
 package com.junior0310.caramp.ui.view
 
+import com.junior0310.caramp.ui.components.ScaledDropdownMenu
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,7 +35,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -320,7 +320,8 @@ fun SourceRail(
                         else showNavMenu = true
                     },
                 ) {
-                    DropdownMenu(expanded = showNavMenu, onDismissRequest = { showNavMenu = false }) {
+                    // BigCar: scaled like the rest of the UI (a popup is its own window and missed the app scale).
+                    ScaledDropdownMenu(expanded = showNavMenu, onDismissRequest = { showNavMenu = false }) {
                         navApps.forEach { app ->
                             val icon = remember(app) { NavApps.icon(androidContext, app) }
                             DropdownMenuItem(

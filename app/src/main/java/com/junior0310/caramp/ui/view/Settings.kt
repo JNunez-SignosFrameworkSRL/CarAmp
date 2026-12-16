@@ -1,5 +1,18 @@
 package com.junior0310.caramp.ui.view
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.ListItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.junior0310.caramp.ui.components.settings.SettingsTileDefaults
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.junior0310.caramp.ui.icons.FaIcons
 
 import android.net.Uri
@@ -217,11 +230,57 @@ fun SettingsView(context: ViewContext, route: SettingsViewRoute) {
                             context.navController.navigate(NavigationSettingsViewRoute)
                         },
                     )
+                    HorizontalDivider()
+                    // BigCar: updates from the Nextcloud release folder (check, history). Holding
+                    // it for 5 s opens the hidden "Arreglos pendientes" list instead.
+                    UpdatesTile(context)
                 }
             }
         }
     )
 }
+
+/**
+ * BigCar: Settings -> "Actualizaciones". A tap opens the updates page; holding it for
+ * [PENDING_FIXES_HOLD_MS] opens the hidden pending-fixes list (nothing shows while holding; a short
+ * vibration when it opens), and the release that follows is not taken as a tap.
+ */
+@Composable
+private fun UpdatesTile(context: ViewContext) {
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    var held by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier.pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    held = false
+                    val job = scope.launch {
+                        delay(PENDING_FIXES_HOLD_MS)
+                        held = true
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        context.navController.navigate(PendingFixesViewRoute)
+                    }
+                    tryAwaitRelease()
+                    job.cancel()
+                },
+                onTap = {
+                    if (!held) context.navController.navigate(UpdateSettingsViewRoute)
+                    held = false
+                },
+            )
+        },
+    ) {
+        ListItem(
+            colors = SettingsTileDefaults.listItemColors(),
+            leadingContent = { Icon(FaIcons.CheckUpdates, null) },
+            headlineContent = { Text(context.core.t.Updates) },
+        )
+    }
+}
+
+private const val PENDING_FIXES_HOLD_MS = 5000L
 
 @Composable
 private fun LinkChip(context: ViewContext, icon: ImageVector? = null, label: String, url: String) {

@@ -1,5 +1,6 @@
 package com.junior0310.caramp.ui.view.nowPlaying
 
+import com.junior0310.caramp.ui.components.ScaledDropdownMenu
 import com.junior0310.caramp.ui.icons.FaIcons
 
 import androidx.compose.foundation.background
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.padding
@@ -169,7 +169,8 @@ private fun NowPlayingMoreMenu(context: ViewContext, song: Song?) {
                 tint = if (linked != null) accent else LocalContentColor.current,
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        // BigCar: scaled like the rest of the UI (a popup is its own window and missed the app scale).
+        ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (remoteOn) {
                 DropdownMenuItem(
                     text = { Text(context.core.t.PlayOnTv) },

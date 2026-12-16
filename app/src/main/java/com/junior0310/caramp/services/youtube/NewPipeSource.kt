@@ -188,6 +188,17 @@ abstract class NewPipeSource(protected val core: Core) {
     private val _suggestionsLoading = MutableStateFlow(false)
     val suggestionsLoading = _suggestionsLoading.asStateFlow()
     private var suggestionsJob: Job? = null
+    // BigCar: endless suggestions, like the search results. Near the end of the list, the related
+    // items of the next suggestion not yet expanded (in list order) are appended, the way YouTube's
+    // autoplay chains; [expandedSeeds] are the ones already used. A new list (something played)
+    // starts over.
+    private val _suggestionsLoadingMore = MutableStateFlow(false)
+    val suggestionsLoadingMore = _suggestionsLoadingMore.asStateFlow()
+    private val _suggestionsHasMore = MutableStateFlow(true)
+    val suggestionsHasMore = _suggestionsHasMore.asStateFlow()
+    private val expandedSeeds = mutableSetOf<String>()
+    private var suggestionsGeneration = 0
+    private var moreSuggestionsJob: Job? = null
 
     // BigCar: History (played items, newest first) and Favorites (starred in Now Playing; persisted
     // as "saved"). JSON in filesDir, loaded at start ([loadStored]), so the songs also resolve for a
@@ -555,8 +566,64 @@ abstract class NewPipeSource(protected val core: Core) {
     private fun setSuggestions(ids: List<String>) {
         val unique = ids.distinct().take(MAX_SUGGESTIONS)
         unique.forEach { id -> snapshot(id)?.let { stored[id] = it } }
-        _suggestions.value = unique
+        synchronized(this) {
+            suggestionsGeneration++
+            moreSuggestionsJob?.cancel()
+            moreSuggestionsJob = null
+            expandedSeeds.clear()
+            _suggestionsLoadingMore.value = false
+            _suggestionsHasMore.value = true
+            _suggestions.value = unique
+        }
         persist(suggestionsFile, unique)
+    }
+
+    /** BigCar: appends more suggestions (related items of the next suggestion not yet expanded). */
+    @Synchronized
+    fun loadMoreSuggestions() {
+        if (!_suggestionsHasMore.value || moreSuggestionsJob?.isActive == true) return
+        if (_suggestions.value.isEmpty()) return
+        val generation = suggestionsGeneration
+        _suggestionsLoadingMore.value = true
+        moreSuggestionsJob = ioScope.launch {
+            var added = emptyList<String>()
+            var exhausted = false
+            try {
+                ensureInitialized()
+                // A seed whose related items are all known already adds nothing: try the next one.
+                repeat(MORE_PAGES_PER_LOAD) {
+                    if (added.isNotEmpty()) return@repeat
+                    val known = _suggestions.value
+                    val seed = synchronized(this@NewPipeSource) {
+                        known.firstOrNull { it !in expandedSeeds }?.also { expandedSeeds += it }
+                    }
+                    if (seed == null) {
+                        exhausted = true
+                        return@repeat
+                    }
+                    val related = withTimeout(SEARCH_TIMEOUT_MS) {
+                        runInterruptible {
+                            registerAll(StreamInfo.getInfo(service, urlOf(seed.removePrefix(idPrefix))).relatedItems)
+                        }
+                    }
+                    val knownSet = known.toHashSet()
+                    added = related.distinct().filter { it !in knownSet }
+                }
+            } catch (err: kotlinx.coroutines.CancellationException) {
+                if (err !is TimeoutCancellationException) throw err
+                Logger.error(tag, "more suggestions timed out", err)
+            } catch (err: Throwable) {
+                // Failed: keep what there is; scrolling to the end again retries (with the next seed).
+                Logger.error(tag, "more suggestions failed", err)
+            }
+            synchronized(this@NewPipeSource) {
+                if (generation != suggestionsGeneration) return@synchronized
+                val list = (_suggestions.value + added).take(MAX_SUGGESTIONS_TOTAL)
+                _suggestions.value = list
+                _suggestionsHasMore.value = !exhausted && list.size < MAX_SUGGESTIONS_TOTAL
+                _suggestionsLoadingMore.value = false
+            }
+        }
     }
 
     private fun registerAll(items: List<org.schabi.newpipe.extractor.InfoItem>) = items
@@ -732,6 +799,8 @@ abstract class NewPipeSource(protected val core: Core) {
     companion object {
         private const val MAX_HISTORY = 100
         private const val MAX_SUGGESTIONS = 30
+        // BigCar: how long the endless suggestions may grow (only the first MAX_SUGGESTIONS are saved).
+        private const val MAX_SUGGESTIONS_TOTAL = 500
         private const val SEARCH_TIMEOUT_MS = 30_000L
         private const val MORE_PAGES_PER_LOAD = 3
         private val UNAVAILABLE_TITLES = setOf("[Private video]", "[Deleted video]")

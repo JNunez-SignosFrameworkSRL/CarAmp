@@ -297,3 +297,33 @@ versión: 3 s y 15 %; se cambió a 10 s y 20 % porque 3 s era muy poco.
 13 s ya están al 20 %. No se probó en el carro.
 
 Commit: d91887f.
+
+## 2026-12-15 — El menú ⋮ de Reproduciendo respeta la escala de la interfaz
+
+### Problema
+
+El menú de tres puntos de Reproduciendo (Reproducir en la TV, Visualización, …) salía con letra y
+tamaño normales, sin la escala de la app (tamaño de letra / contenido del usuario más el factor
+automático por pantalla). Lo mismo el menú del botón **Nav** del riel (Waze / Google Maps).
+
+### Causa
+
+Un `DropdownMenu` se abre en su propia ventana (popup), que no hereda la densidad escalada de la app.
+El menú ⋮ de Inicio ya usaba `ScaledDropdownMenu` (`ui/components/ScaledDropdownMenu.kt`), que vuelve
+a aplicar la escala con `ProvideScaledDensity`; estos dos seguían con el `DropdownMenu` de Material.
+
+### Cambio
+
+| Archivo                        | Menú               | Cambio                                |
+| ------------------------------ | ------------------ | ------------------------------------- |
+| `ui/view/nowPlaying/AppBar.kt` | ⋮ de Reproduciendo | `DropdownMenu` → `ScaledDropdownMenu` |
+| `ui/view/Sources.kt`           | Botón Nav del riel | `DropdownMenu` → `ScaledDropdownMenu` |
+
+Ya no queda ningún `DropdownMenu` directo en la app: todo menú desplegable nuevo debe usar
+`ScaledDropdownMenu`.
+
+### Verificación
+
+- Compila (`26.1215.2358`). Pendiente: verlo en el teléfono (no estaba conectado).
+
+Commit: pendiente.

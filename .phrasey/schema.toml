@@ -1374,3 +1374,114 @@ name = "RemoteContinueHere"
 
 [[keys]]
 name = "RemoteCastingHint"
+
+[[keys]]
+name = "UpdateAvailable"
+
+[[keys]]
+name = "UpdateAvailableXY"
+parameters = ["x", "y"]
+
+[[keys]]
+name = "UpdateNow"
+
+[[keys]]
+name = "UpdateLater"
+
+[[keys]]
+name = "UpdateDownloadingX"
+parameters = ["x"]
+
+[[keys]]
+name = "UpdateCheckNow"
+
+[[keys]]
+name = "UpdateChecking"
+
+[[keys]]
+name = "UpdateUpToDate"
+
+[[keys]]
+name = "UpdateFoundX"
+parameters = ["x"]
+
+[[keys]]
+name = "UpdateInstalledX"
+parameters = ["x"]
+
+[[keys]]
+name = "UpdateFailedNetwork"
+
+[[keys]]
+name = "UpdateFailedSignature"
+
+[[keys]]
+name = "UpdateAllowInstall"
+
+[[keys]]
+name = "UpdateReleaseOnly"
+
+[[keys]]
+name = "VersionX"
+parameters = ["x"]
+
+[[keys]]
+name = "VersionBuildType"
+
+[[keys]]
+name = "VersionPackage"
+
+[[keys]]
+name = "VersionInstalled"
+
+[[keys]]
+name = "VersionUpdatesFromCloud"
+
+[[keys]]
+name = "VersionClose"
+
+[[keys]]
+name = "UpdateCurrentX"
+parameters = ["x"]
+
+[[keys]]
+name = "UpdateWhatsNew"
+
+[[keys]]
+name = "UpdateHistory"
+
+[[keys]]
+name = "UpdateHistoryEmpty"
+
+[[keys]]
+name = "UpdateCheckOnStartup"
+
+[[keys]]
+name = "PendingFixes"
+
+[[keys]]
+name = "PendingFixesNew"
+
+[[keys]]
+name = "PendingFixesAdd"
+
+[[keys]]
+name = "PendingFixesEdit"
+
+[[keys]]
+name = "PendingFixesSave"
+
+[[keys]]
+name = "PendingFixesDeleteConfirm"
+
+[[keys]]
+name = "PendingFixesEmpty"
+
+[[keys]]
+name = "PendingFixesNotUploaded"
+
+[[keys]]
+name = "PendingFixesOffline"
+
+[[keys]]
+name = "PendingFixesUnavailable"

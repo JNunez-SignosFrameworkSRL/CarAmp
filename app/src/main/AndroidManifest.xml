@@ -18,6 +18,8 @@
     <!-- BigCar: floating play controls over other apps (Waze) while CarAmp is hidden. Special
          permission, granted once by the user from the "display over other apps" screen. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- BigCar: self-update from the Nextcloud release folder (opens the system installer). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- BigCar: Android TV box (home-screen entry). Neither a TV nor a touchscreen is required, so
          the same APK installs on the phone, the car and the box. -->
@@ -87,5 +89,15 @@
                 android:name="android.view.im"
                 android:resource="@xml/car_keyboard" />
         </service>
+        <!-- BigCar: hands the downloaded update APK to the system installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 </manifest>

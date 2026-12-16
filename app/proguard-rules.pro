@@ -11,3 +11,15 @@
 -dontwarn javax.script.**
 -dontwarn jdk.dynalink.**
 -dontwarn com.google.re2j.**
+
+# BigCar: type-safe navigation routes (@Serializable *ViewRoute objects) and other @Serializable
+# classes are looked up by reflection at runtime; without these the release build crashes on start
+# with "Serializer for class '...' is not found".
+-keepattributes *Annotation*, InnerClasses, Signature
+-keep @kotlinx.serialization.Serializable class com.junior0310.caramp.** { *; }
+-keep class com.junior0310.caramp.**$$serializer { *; }
+-keepclassmembers class com.junior0310.caramp.** {
+    *** Companion;
+    *** INSTANCE;
+    kotlinx.serialization.KSerializer serializer(...);
+}

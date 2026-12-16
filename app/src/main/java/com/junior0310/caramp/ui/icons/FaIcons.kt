@@ -206,6 +206,7 @@ object FaIcons {
     val TextFormat: ImageVector get() = get("TextFormat")
     val Tune: ImageVector get() = get("Tune")
     val Update: ImageVector get() = get("Update")
+    val CheckUpdates: ImageVector get() = get("CheckUpdates")
     val Speed: ImageVector get() = get("Speed")
     val Timer: ImageVector get() = get("Timer")
     val Sources: ImageVector get() = get("Sources")

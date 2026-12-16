@@ -23,6 +23,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.services.groove.Groove
 import com.junior0310.caramp.ui.components.IntroductoryDialog
+import com.junior0310.caramp.ui.components.VersionDialog
 import com.junior0310.caramp.ui.components.NowPlayingBottomBar
 import com.junior0310.caramp.ui.components.ScaledDropdownMenu
 import com.junior0310.caramp.ui.theme.ProvideScaledDensity
@@ -182,7 +184,13 @@ fun HomeView(context: ViewContext) {
     val radioTab by context.core.settings.lastRadioTab.flow.collectAsState()
     val isRadio = source == MediaSource.InternetRadio
     var showOptionsDropdown by remember { mutableStateOf(false) }
+    // BigCar: version information dialog (menu -> "Versión ...").
+    var showVersionDialog by remember { mutableStateOf(false) }
     var showTabsSheet by remember { mutableStateOf(false) }
+
+    if (showVersionDialog) {
+        VersionDialog(context) { showVersionDialog = false }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -273,6 +281,21 @@ fun HomeView(context: ViewContext) {
                                     onClick = {
                                         showOptionsDropdown = false
                                         context.navController.navigate(SettingsViewRoute())
+                                    }
+                                )
+                                // BigCar: version information (update check and history live in
+                                // Settings -> Actualizaciones), set apart by a divider.
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(FaIcons.Info, context.core.t.Version)
+                                    },
+                                    text = {
+                                        Text(context.core.t.VersionX(context.core.updater.currentVersion))
+                                    },
+                                    onClick = {
+                                        showOptionsDropdown = false
+                                        showVersionDialog = true
                                     }
                                 )
                             }

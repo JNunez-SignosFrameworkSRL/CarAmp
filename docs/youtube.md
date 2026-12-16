@@ -334,3 +334,33 @@ líneas. Se hizo por las portadas cuadradas de SoundCloud ([soundcloud.md](sound
 aplica igual a YouTube.
 
 Commit: e75696a.
+
+## 2026-12-14 — Sugerencias sin fin
+
+**Problema:** al elegir YouTube, la página que abre (Sugerencias) mostraba unas 20 filas y ahí
+terminaba: las sugerencias eran solo los "relacionados" del último video reproducido (como mucho
+`MAX_SUGGESTIONS`, 30) y nunca se pedían más, igual que pasaba antes con la búsqueda.
+
+**Arreglo:** las sugerencias ahora siguen cargando al acercarse al final, como los resultados de una
+búsqueda. Se toma la siguiente sugerencia de la lista que todavía no se usó como semilla, se piden
+sus relacionados (`StreamInfo.relatedItems`) y se agregan los que no estaban, como encadena YouTube
+la reproducción automática. Si una semilla no aporta nada nuevo, se prueba la siguiente (hasta
+`MORE_PAGES_PER_LOAD` por carga). Termina al llegar a `MAX_SUGGESTIONS_TOTAL` o si no quedan
+semillas. Al reproducir algo, la lista vuelve a empezar desde sus relacionados (como antes). Solo se
+guardan en disco las primeras `MAX_SUGGESTIONS`. Vale también para SoundCloud (código compartido).
+
+| Archivo                             | Cambio                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------- |
+| `services/youtube/NewPipeSource.kt` | `loadMoreSuggestions()`, `suggestionsLoadingMore`, `suggestionsHasMore`, semillas |
+| `ui/view/home/YouTube.kt`           | Sugerencias con `onNearEnd` y fila de "cargando más", como la búsqueda            |
+
+| Constante                                 | Valor | Uso                                                  |
+| ----------------------------------------- | ----- | ---------------------------------------------------- |
+| `MAX_SUGGESTIONS_TOTAL` (`NewPipeSource`) | 500   | Largo máximo de la lista de sugerencias              |
+| `MAX_SUGGESTIONS`                         | 30    | Sugerencias guardadas en disco (sin cambio)          |
+| `MORE_PAGES_PER_LOAD`                     | 3     | Semillas a probar por carga si no aportan nada nuevo |
+
+**Verificación:** compila limpio. No se pudo probar en el teléfono (no estaba conectado a la PC):
+pendiente que el usuario confirme que al desplazar las sugerencias siguen apareciendo videos.
+
+Commit: pendiente.

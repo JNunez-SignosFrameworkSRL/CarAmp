@@ -1,3 +1,7 @@
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
 plugins {
     alias(libs.plugins.android.app)
     alias(libs.plugins.android.kotlin)
@@ -18,9 +22,20 @@ android {
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
 
-        versionCode = 115
-        versionName = "2024.12.115"
+        // BigCar: minutes since 2025-01-01 at build time, so every build is higher than the last and
+        // Android always accepts it as an update (was a fixed 115 from Symphony).
+        versionCode = ChronoUnit.MINUTES.between(LocalDateTime.of(2025, 1, 1, 0, 0), LocalDateTime.now()).toInt()
+        // BigCar: the name upstream left fixed at "2024.12.115" is now the build date and time as
+        // YY.MDD.HHMM (month without a leading zero), so every APK shows when it was built:
+        // 2026-12-14 22:09 -> 26.1214.2209, 2027-01-05 08:30 -> 27.105.0830.
+        versionName = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yy.Mdd.HHmm"))
         versionName = System.getenv("APP_VERSION_NAME") ?: versionName
+        // BigCar: public Nextcloud share link where every release is saved; the app updates itself
+        // from it. Comes from secrets/secrets.txt (CARAMP_UPDATE_URL) so the link stays out of git.
+        buildConfigField("String", "UPDATE_SHARE_URL", "\"${System.getenv("CARAMP_UPDATE_URL") ?: ""}\"")
+        // BigCar: edit link of the Nextcloud "Pendientes" folder (the user's list of fixes to do,
+        // PendingFixes.md). Only that folder: it can't touch the releases. From CARAMP_FIXES_URL.
+        buildConfigField("String", "FIXES_SHARE_URL", "\"${System.getenv("CARAMP_FIXES_URL") ?: ""}\"")
 
         vectorDrawables {
             useSupportLibrary = true

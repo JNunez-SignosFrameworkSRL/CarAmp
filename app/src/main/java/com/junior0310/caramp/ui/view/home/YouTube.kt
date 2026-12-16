@@ -218,6 +218,9 @@ private fun YouTubeSearchView(context: ViewContext, source: NewPipeSource) {
 private fun YouTubeSuggestions(context: ViewContext, source: NewPipeSource) {
     val ids by source.suggestions.collectAsState()
     val loading by source.suggestionsLoading.collectAsState()
+    // BigCar: endless, like the search results (see NewPipeSource.loadMoreSuggestions).
+    val loadingMore by source.suggestionsLoadingMore.collectAsState()
+    val hasMore by source.suggestionsHasMore.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -244,7 +247,13 @@ private fun YouTubeSuggestions(context: ViewContext, source: NewPipeSource) {
             }
         }
         when {
-            ids.isNotEmpty() -> YouTubeVideoList(context, source, ids)
+            ids.isNotEmpty() -> YouTubeVideoList(
+                context,
+                source,
+                ids,
+                loadingMore = loadingMore,
+                onNearEnd = if (hasMore) ({ source.loadMoreSuggestions() }) else null,
+            )
             loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(modifier = Modifier.size(56.dp))
             }

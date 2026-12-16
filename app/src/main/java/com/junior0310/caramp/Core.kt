@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.junior0310.caramp.services.AppMeta
+import com.junior0310.caramp.services.Updater
+import com.junior0310.caramp.services.PendingFixes
 import com.junior0310.caramp.services.Permissions
 import com.junior0310.caramp.services.Settings
 import com.junior0310.caramp.services.database.Database
@@ -52,6 +54,10 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     // drives a box from this phone.
     val remoteServer = RemoteServer(this)
     val remoteClient = RemoteClient(this)
+    // BigCar: self-update from the Nextcloud release folder.
+    val updater = Updater(this)
+    // BigCar: the user's list of fixes to do (Nextcloud Pendientes/PendingFixes.md).
+    val pendingFixes = PendingFixes(this)
     val translator = Translator(this)
 
     var t by mutableStateOf(translator.getCurrentTranslation())
@@ -89,6 +95,8 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     override fun onCoreReady() {
         recordYouTubeHistory()
         checkVersion()
+        // BigCar: fixes written without internet (e.g. in the car) go up on the next start.
+        pendingFixes.uploadQueued()
         // BigCar: run the remote-control server while its setting (and the main remote switch) is on.
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(
@@ -154,27 +162,13 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
         }
     }
 
+    // BigCar: Symphony asked GitHub releases (a repo that doesn't exist for CarAmp); now the
+    // updater looks in the Nextcloud release folder and offers the update in a dialog.
     private fun checkVersion() {
         if (!settings.checkForUpdates.value) {
             return
         }
-        viewModelScope.launch {
-            val latestVersion = withContext(Dispatchers.IO) {
-                AppMeta.fetchLatestVersion()
-            }
-            if (latestVersion == null) {
-                return@launch
-            }
-            withContext(Dispatchers.Main) {
-                if (settings.showUpdateToast.value && AppMeta.version != latestVersion) {
-                    Toast.makeText(
-                        applicationContext,
-                        t.NewVersionAvailableX(latestVersion),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        }
+        updater.check(manual = false)
     }
 
     companion object {
