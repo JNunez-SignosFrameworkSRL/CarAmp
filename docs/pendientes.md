@@ -87,4 +87,4 @@ página de Actualizaciones, y soltar después de abrir la lista no cuenta como t
   de lectura de releases y de `Pendientes`, no el de subida). Pendiente: probarlo en el teléfono (no
   estaba conectado al publicar).
 
-Commit: pendiente.
+Commit: 0da66fd.

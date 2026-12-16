@@ -136,7 +136,7 @@ acepta como actualización.
 - Pendiente: subir los APK a la carpeta y probar el ciclo completo (diálogo, descarga, permiso,
   instalador) con una versión más nueva.
 
-Commit: pendiente.
+Commit: 0da66fd.
 
 ## 2026-12-15 — Corregido: pantalla de error roja al tocar Actualizar
 
@@ -169,4 +169,4 @@ formato inválido y la app se cae al empezar la descarga.
   versión instalada, así que la pantalla roja puede salir una última vez si se actualiza desde una
   anterior.
 
-Commit: pendiente.
+Commit: 0da66fd.

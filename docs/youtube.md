@@ -363,4 +363,4 @@ guardan en disco las primeras `MAX_SUGGESTIONS`. Vale también para SoundCloud (
 **Verificación:** compila limpio. No se pudo probar en el teléfono (no estaba conectado a la PC):
 pendiente que el usuario confirme que al desplazar las sugerencias siguen apareciendo videos.
 
-Commit: pendiente.
+Commit: 0da66fd.

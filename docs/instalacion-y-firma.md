@@ -131,4 +131,4 @@ Commit: d91887f.
   errores en logcat. No se probó más (el teléfono estaba en uso): falta probar en el release
   reproducción local, YouTube / SoundCloud (NewPipe + Rhino bajo R8), radio y la TV.
 
-Commit: pendiente.
+Commit: 0da66fd.

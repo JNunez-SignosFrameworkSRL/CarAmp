@@ -326,4 +326,4 @@ Ya no queda ningún `DropdownMenu` directo en la app: todo menú desplegable nue
 
 - Compila (`26.1215.2358`). Pendiente: verlo en el teléfono (no estaba conectado).
 
-Commit: pendiente.
+Commit: 0da66fd.
