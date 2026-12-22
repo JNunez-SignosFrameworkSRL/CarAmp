@@ -65,8 +65,6 @@ import kotlinx.coroutines.delay
 /** BigCar: while true, the small now-playing overlay spectrum stands down so only one Visualizer runs. */
 object SpectrumFullscreen {
     val active = mutableStateOf(false)
-    // Bumped to ask the visualizer to reshuffle the random look (fullscreen tap while Random is on).
-    val reshuffle = mutableStateOf(0)
 }
 
 /**
@@ -127,16 +125,7 @@ fun FullscreenSpectrum(
             .pointerInput(random) {
                 detectTapGestures(
                     // Single tap: next effect (sequential), or reshuffle when Random is on.
-                    onTap = {
-                        if (random) {
-                            SpectrumFullscreen.reshuffle.value++
-                        } else {
-                            val next = (context.core.settings.spectrumStyle.value + 1)
-                                .mod(SPECTRUM_STYLE_COUNT)
-                            context.core.settings.spectrumStyle.setValue(next)
-                            context.core.settings.spectrumCycle.setValue(SpectrumCycle.Off)
-                        }
-                    },
+                    onTap = { nextSpectrumLook(context) },
                     // Long press: back to the normal now-playing view.
                     onLongPress = { onDismiss() },
                 )

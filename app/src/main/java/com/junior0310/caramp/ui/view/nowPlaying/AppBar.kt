@@ -53,9 +53,11 @@ object NowPlayingMenu {
 @Composable
 private fun NowPlayingFullscreenButton(context: ViewContext, song: Song) {
     val videoOn by context.core.settings.showVideo.flow.collectAsState()
+    val spectrumOnly = currentVisualization(context, song) == NowPlayingVisualization.SpectrumOnly
     IconButton(
         onClick = {
-            if (videoOn && song.isVideo) {
+            // BigCar: with only the spectrum showing, fullscreen is the spectrum's too.
+            if (videoOn && song.isVideo && !spectrumOnly) {
                 VideoFullscreen.active.value = true
             } else {
                 context.core.settings.nowPlayingView.setValue(
@@ -69,33 +71,42 @@ private fun NowPlayingFullscreenButton(context: ViewContext, song: Song) {
 }
 
 // BigCar: what the artwork area shows. Video = the video picture, Spectrum = the cover with the
-// spectrum overlay, Both = video + spectrum, None = only the cover (YouTube: the thumbnail). It is
-// the two existing settings showVideo + nowPlayingSpectrum seen as one choice. A song that is not a
-// video only has Spectrum / None (showVideo does nothing for it and is left as it is).
-enum class NowPlayingVisualization(val video: Boolean, val spectrum: Boolean) {
+// spectrum overlay, Both = video + spectrum, SpectrumOnly = the spectrum alone over the whole area,
+// None = only the cover (YouTube: the thumbnail). It is the settings showVideo + nowPlayingSpectrum +
+// nowPlayingSpectrumOnly seen as one choice. A song that is not a video has no Video / Both
+// (showVideo does nothing for it and is left as it is).
+enum class NowPlayingVisualization(
+    val video: Boolean,
+    val spectrum: Boolean,
+    val only: Boolean = false,
+) {
     Video(true, false),
     Spectrum(false, true),
     Both(true, true),
+    SpectrumOnly(false, true, only = true),
     None(false, false);
 
     fun label(context: ViewContext) = when (this) {
         Video -> context.core.t.VisualizationVideo
         Spectrum -> context.core.t.VisualizationSpectrum
         Both -> context.core.t.VisualizationBoth
+        SpectrumOnly -> context.core.t.VisualizationSpectrumOnly
         None -> context.core.t.VisualizationNone
     }
 
     companion object {
-        fun available(song: Song) = if (song.isVideo) entries.toList() else listOf(Spectrum, None)
+        fun available(song: Song) = if (song.isVideo) entries.toList() else listOf(Spectrum, SpectrumOnly, None)
 
-        fun of(song: Song, video: Boolean, spectrum: Boolean) = when {
+        fun of(song: Song, video: Boolean, spectrum: Boolean, only: Boolean) = when {
+            spectrum && only -> SpectrumOnly
             !song.isVideo -> if (spectrum) Spectrum else None
-            else -> entries.first { it.video == video && it.spectrum == spectrum }
+            else -> entries.first { it.video == video && it.spectrum == spectrum && !it.only }
         }
 
         fun apply(context: ViewContext, song: Song, mode: NowPlayingVisualization) {
             if (song.isVideo) context.core.settings.showVideo.setValue(mode.video)
             context.core.settings.nowPlayingSpectrum.setValue(mode.spectrum)
+            context.core.settings.nowPlayingSpectrumOnly.setValue(mode.only)
         }
     }
 }
@@ -104,18 +115,23 @@ enum class NowPlayingVisualization(val video: Boolean, val spectrum: Boolean) {
 private fun currentVisualization(context: ViewContext, song: Song): NowPlayingVisualization {
     val video by context.core.settings.showVideo.flow.collectAsState()
     val spectrum by context.core.settings.nowPlayingSpectrum.flow.collectAsState()
-    return NowPlayingVisualization.of(song, video, spectrum)
+    val only by context.core.settings.nowPlayingSpectrumOnly.flow.collectAsState()
+    return NowPlayingVisualization.of(song, video, spectrum, only)
 }
 
 @Composable
 private fun NowPlayingVisualizationIcon(mode: NowPlayingVisualization, tint: Color) {
     when (mode) {
         NowPlayingVisualization.Video -> Icon(FaIcons.Movie, null, tint = tint)
-        NowPlayingVisualization.Spectrum -> Icon(FaIcons.GraphicEq, null, tint = tint)
+        NowPlayingVisualization.SpectrumOnly -> Icon(FaIcons.GraphicEq, null, tint = tint)
         NowPlayingVisualization.None -> Icon(FaIcons.Image, null, tint = tint)
-        // Film with a small spectrum badge in the corner.
-        NowPlayingVisualization.Both -> Box {
-            Icon(FaIcons.Movie, null, tint = tint)
+        // Picture or film with a small spectrum badge in the corner.
+        NowPlayingVisualization.Spectrum, NowPlayingVisualization.Both -> Box {
+            Icon(
+                if (mode == NowPlayingVisualization.Both) FaIcons.Movie else FaIcons.Image,
+                null,
+                tint = tint,
+            )
             Icon(
                 FaIcons.GraphicEq,
                 null,

@@ -415,6 +415,8 @@ class Settings(private val core: Core) {
     val useMetaphony = BooleanEntry("use_metaphony", true)
     // BigCar: show the real-time spectrum visualizer over the now-playing artwork.
     val nowPlayingSpectrum = BooleanEntry("now_playing_spectrum", true)
+    // BigCar: with the spectrum on, show only it (no cover or video) across the whole picture area.
+    val nowPlayingSpectrumOnly = BooleanEntry("now_playing_spectrum_only", false)
     // BigCar: now-playing artwork/spectrum layout (Normal / Image+Spectrum / Only spectrum).
     val nowPlayingView = EnumEntry(
         "now_playing_view",

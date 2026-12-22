@@ -38,7 +38,6 @@ import com.junior0310.caramp.ui.helpers.ViewContext
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.hypot
-import kotlin.random.Random
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -78,33 +77,18 @@ fun SpectrumVisualizer(
     // BigCar: "Random" show randomizes style, bar count and mirror. Reshuffle timing follows the
     // cycle mode (Fixed = once, Song = per track, Time = every interval) — wired up below.
     val random by context.core.settings.spectrumRandom.flow.collectAsState()
-    var rndStyle by remember { mutableStateOf(0) }
-    var rndBars by remember { mutableStateOf(SPECTRUM_BAR_COUNT_DEFAULT) }
-    var rndMirror by remember { mutableStateOf(false) }
-    var rndMirrorH by remember { mutableStateOf(false) }
-    var rndRounded by remember { mutableStateOf(true) }
-    var rndPeak by remember { mutableStateOf(false) }
-    var rndShape by remember { mutableStateOf(SpectrumShape.Bars) }
-    fun shuffleRandom() {
-        rndShape = SpectrumShape.entries.random()
-        rndStyle = Random.nextInt(SPECTRUM_STYLE_COUNT)
-        rndBars = Random.nextInt(SPECTRUM_BAR_COUNT_MIN, SPECTRUM_BAR_COUNT_MAX + 1)
-        rndMirror = Random.nextBoolean()
-        rndMirrorH = Random.nextBoolean()
-        rndRounded = Random.nextBoolean()
-        rndPeak = Random.nextBoolean()
-    }
+    // The mix lives in SpectrumLook, shared with the fullscreen spectrum.
 
     // BigCar: number of bars is user-configurable (fewer bars = wider bars).
     val userBarCount by context.core.settings.spectrumBarCount.flow.collectAsState()
-    val barCount = (if (random) rndBars else userBarCount)
+    val barCount = (if (random) SpectrumLook.bars else userBarCount)
         .coerceIn(SPECTRUM_BAR_COUNT_MIN, SPECTRUM_BAR_COUNT_MAX)
 
     // BigCar: shape. An old "Wave" switch still shows as the Wave shape until a shape is picked.
     val shapeSetting by context.core.settings.spectrumShape.flow.collectAsState()
     val legacyWave by context.core.settings.spectrumWave.flow.collectAsState()
     val userShape = if (legacyWave && shapeSetting == SpectrumShape.Bars) SpectrumShape.Wave else shapeSetting
-    val drawShape = if (random) rndShape else userShape
+    val drawShape = if (random) SpectrumLook.shape else userShape
     // Bars / Wave draw one value per bar; the other shapes sample a fixed-resolution spectrum and
     // use the bar count only as their density.
     val dataCount = if (drawShape.usesBarCount) barCount else SPECTRUM_SHAPE_RESOLUTION
@@ -222,34 +206,35 @@ fun SpectrumVisualizer(
     val styleSetting by context.core.settings.spectrumStyle.flow.collectAsState()
     val cycle by context.core.settings.spectrumCycle.flow.collectAsState()
     val cycleSeconds by context.core.settings.spectrumCycleSeconds.flow.collectAsState()
-    var timeTick by remember { mutableStateOf(0) }
     LaunchedEffect(cycle, cycleSeconds) {
         if (cycle == SpectrumCycle.PerTime) {
             while (true) {
                 delay(cycleSeconds.coerceAtLeast(1) * 1000L)
-                timeTick++
+                SpectrumLook.timeTick++
             }
         }
     }
     val effectiveStyle = when (cycle) {
         SpectrumCycle.Off -> styleSetting
         SpectrumCycle.PerSong -> styleSetting + queueIndex.coerceAtLeast(0)
-        SpectrumCycle.PerTime -> styleSetting + timeTick
+        SpectrumCycle.PerTime -> styleSetting + SpectrumLook.timeTick
     }
 
     // Random reshuffle timing follows the cycle mode: Fixed = pick once, Song = per track, Time = per interval.
     LaunchedEffect(random, if (cycle == SpectrumCycle.PerSong) queueIndex else 0) {
-        if (random) shuffleRandom()
-    }
-    // Manual reshuffle from a fullscreen tap.
-    LaunchedEffect(SpectrumFullscreen.reshuffle.value) {
-        if (random) shuffleRandom()
+        SpectrumLook.shuffleFor(
+            when {
+                !random -> null
+                cycle == SpectrumCycle.PerSong -> queueIndex
+                else -> 0
+            }
+        )
     }
     LaunchedEffect(random, cycle, cycleSeconds) {
         if (random && cycle == SpectrumCycle.PerTime) {
             while (true) {
                 delay(cycleSeconds.coerceAtLeast(1) * 1000L)
-                shuffleRandom()
+                SpectrumLook.shuffle()
             }
         }
     }
@@ -258,12 +243,12 @@ fun SpectrumVisualizer(
     val mirror by context.core.settings.spectrumMirror.flow.collectAsState()
     val mirrorH by context.core.settings.spectrumMirrorH.flow.collectAsState()
     // Random show overrides ALL visual features (shape, style, mirrorV/H, rounded, peak).
-    val drawStyle = if (random) rndStyle else effectiveStyle
-    val effectiveMirror = if (random) rndMirror else mirror
-    val effectiveMirrorH = if (random) rndMirrorH else mirrorH
+    val drawStyle = if (random) SpectrumLook.style else effectiveStyle
+    val effectiveMirror = if (random) SpectrumLook.mirror else mirror
+    val effectiveMirrorH = if (random) SpectrumLook.mirrorH else mirrorH
     val effectiveWave = drawShape == SpectrumShape.Wave
-    val effectiveRounded = if (random) rndRounded else barsRounded
-    val effectivePeak = if (random) rndPeak else peakHold
+    val effectiveRounded = if (random) SpectrumLook.rounded else barsRounded
+    val effectivePeak = if (random) SpectrumLook.peak else peakHold
 
     Box(modifier = modifier, contentAlignment = Alignment.BottomCenter) {
         if (!hasPermission) {

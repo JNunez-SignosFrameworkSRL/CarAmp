@@ -3,6 +3,17 @@
 # Formato: una línea con solo la versión (YY.MDD.HHMM) y debajo sus cambios, uno por línea con "- ".
 # La más nueva arriba. Las líneas que empiezan con "#" no se muestran.
 
+26.1222.1424
+- Corregido: a veces el volumen cambiaba de golpe al tocar la barra (si el dedo se deslizaba un poco contaba como arrastre). Ahora también llega de a poco; arrastrar desde el nivel actual sigue siendo inmediato.
+- Al pasar a pantalla completa y volver, el espectro sigue siendo el mismo (con Random, y con el cambio de color por tiempo).
+
+26.1222.1318
+- Corregido: con Random activado, tocar el espectro en Reproduciendo no lo cambiaba (sobre la imagen, sobre el video o solo) y además apagaba los cambios automáticos. Ahora cada toque muestra una mezcla nueva.
+
+26.1222.1245
+- Reproduciendo: nuevo modo "Solo espectro" en el botón de visualización (y en el menú ⋮). El espectro ocupa todo el espacio de la imagen, de borde a borde, con las barras de volumen y brillo encima.
+- El modo que muestra la portada con el espectro ahora se llama "Imagen + espectro" y tiene su propio icono.
+
 26.1221.2223
 - YouTube y SoundCloud: cada canción de las listas tiene su menú ⋮ (reproducir a continuación, agregar a la cola, agregar a una lista, favorito, descargar).
 - Las listas propias ahora guardan canciones de YouTube y SoundCloud (antes se perdían sin aviso). Si no hay ninguna lista, pide el nombre de una nueva.

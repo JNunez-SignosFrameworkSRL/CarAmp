@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.FilterQuality
 import com.junior0310.caramp.ui.components.VideoFullscreen
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,8 +40,7 @@ import com.junior0310.caramp.services.groove.Song
 import com.junior0310.caramp.ui.components.EDGE_BAR_CLEARANCE
 import com.junior0310.caramp.ui.components.KeepScreenAwake
 import com.junior0310.caramp.ui.components.LyricsText
-import com.junior0310.caramp.ui.components.SPECTRUM_STYLE_COUNT
-import com.junior0310.caramp.ui.components.SpectrumCycle
+import com.junior0310.caramp.ui.components.nextSpectrumLook
 import com.junior0310.caramp.ui.components.SpectrumFullscreen
 import com.junior0310.caramp.ui.components.SpectrumVisualizer
 import com.junior0310.caramp.ui.components.VideoSurface
@@ -64,7 +64,8 @@ fun NowPlayingBodyCover(
 ) {
     val showLyrics by states.showLyrics.collectAsState()
 
-    Box(modifier = Modifier.padding(defaultHorizontalPadding, 0.dp)) {
+    // BigCar: the side padding is each content's own: the spectrum alone goes edge to edge.
+    Box {
         AnimatedContent(
             label = "now-playing-body-cover",
             targetState = showLyrics,
@@ -96,7 +97,7 @@ private fun NowPlayingBodyCoverLyrics(context: ViewContext, orientation: ScreenO
         modifier = Modifier
             .fillMaxSize()
             .padding(
-                0.dp,
+                defaultHorizontalPadding,
                 if (orientation == ScreenOrientation.LANDSCAPE) 0.dp else 8.dp
             )
             .background(
@@ -155,7 +156,25 @@ private fun NowPlayingBodyCoverArtwork(context: ViewContext, song: Song) {
     val spectrumOn = showSpectrum && !SpectrumFullscreen.active.value && !casting && !presenting &&
         !(isTelevision && videoShown)
 
-    BoxWithConstraints {
+    // BigCar: only the spectrum, over the whole area and up to both screen edges. The volume and
+    // brightness bars are drawn by the root BrightnessHost, so they stay on top of it.
+    val spectrumOnly by context.core.settings.nowPlayingSpectrumOnly.flow.collectAsState()
+    if (showSpectrum && spectrumOnly && !casting && !presenting) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (!SpectrumFullscreen.active.value) {
+                NowPlayingSpectrumPanel(
+                    context,
+                    Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
+                        .songSwipes(context),
+                )
+            }
+        }
+        return
+    }
+
+    BoxWithConstraints(modifier = Modifier.padding(horizontal = defaultHorizontalPadding)) {
         val dimension = min(this@BoxWithConstraints.maxHeight, this@BoxWithConstraints.maxWidth)
         // BigCar: a video used to be letterboxed inside the square, so on the tall car screen a
         // 16:9 picture only got the square's width (~55% of the screen). It now gets a box of its
@@ -234,31 +253,7 @@ private fun NowPlayingArtworkImage(context: ViewContext, song: Song, modifier: M
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .swipeable(
-                    minimumDragAmount = 100f,
-                    onSwipeLeft = {
-                        if (context.core.radio.canJumpToNext()) {
-                            context.core.radio.jumpToNext()
-                        }
-                    },
-                    onSwipeRight = {
-                        if (context.core.radio.canJumpToPrevious()) {
-                            context.core.radio.jumpToPrevious()
-                        }
-                    },
-                    // BigCar: vertical swipe changes the folder (up = next, down = previous), like
-                    // the fullscreen spectrum background.
-                    onSwipeUp = {
-                        if (context.core.radio.canJumpToNextFolder()) {
-                            context.core.radio.jumpToNextFolder()
-                        }
-                    },
-                    onSwipeDown = {
-                        if (context.core.radio.canJumpToPreviousFolder()) {
-                            context.core.radio.jumpToPreviousFolder()
-                        }
-                    },
-                )
+                .songSwipes(context)
                 .pointerInput(Unit) {
                     detectTapGestures { _ ->
                         context.core.groove.album
@@ -272,19 +267,32 @@ private fun NowPlayingArtworkImage(context: ViewContext, song: Song, modifier: M
     }
 }
 
+// BigCar: swipe left / right = next / previous song; up / down = next / previous folder, like the
+// fullscreen spectrum background. Shared by the cover and the spectrum alone.
+private fun Modifier.songSwipes(context: ViewContext) = swipeable(
+    minimumDragAmount = 100f,
+    onSwipeLeft = {
+        if (context.core.radio.canJumpToNext()) context.core.radio.jumpToNext()
+    },
+    onSwipeRight = {
+        if (context.core.radio.canJumpToPrevious()) context.core.radio.jumpToPrevious()
+    },
+    onSwipeUp = {
+        if (context.core.radio.canJumpToNextFolder()) context.core.radio.jumpToNextFolder()
+    },
+    onSwipeDown = {
+        if (context.core.radio.canJumpToPreviousFolder()) context.core.radio.jumpToPreviousFolder()
+    },
+)
+
 @Composable
 private fun NowPlayingSpectrumPanel(context: ViewContext, modifier: Modifier) {
     SpectrumVisualizer(
         context = context,
-        // BigCar: tap the spectrum to cycle color style; long-press to go fullscreen.
+        // BigCar: tap the spectrum to change it (next color, or a new Random mix); long-press to go fullscreen.
         modifier = modifier.pointerInput(Unit) {
             detectTapGestures(
-                onTap = {
-                    val next = (context.core.settings.spectrumStyle.value + 1)
-                        .mod(SPECTRUM_STYLE_COUNT)
-                    context.core.settings.spectrumStyle.setValue(next)
-                    context.core.settings.spectrumCycle.setValue(SpectrumCycle.Off)
-                },
+                onTap = { nextSpectrumLook(context) },
                 onLongPress = {
                     context.core.settings.nowPlayingView.setValue(
                         context.core.settings.lastFullscreenView.value

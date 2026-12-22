@@ -1595,3 +1595,6 @@ parameters = ["x"]
 
 [[keys]]
 name = "VolumeTapDuration"
+
+[[keys]]
+name = "VisualizationSpectrumOnly"

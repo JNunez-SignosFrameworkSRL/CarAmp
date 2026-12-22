@@ -67,3 +67,16 @@ fun selectSpectrumShape(context: ViewContext, shape: SpectrumShape) {
 /** The shape currently shown when Random is off (an old Wave switch counts as Wave). */
 fun currentSpectrumShape(shape: SpectrumShape, legacyWave: Boolean) =
     if (legacyWave && shape == SpectrumShape.Bars) SpectrumShape.Wave else shape
+
+// BigCar: a tap on the spectrum, the same in Now Playing (over the cover, over a video, alone) and in
+// fullscreen: a new mix with Random on, otherwise the next color. With Random on, changing only the
+// color setting did nothing visible (Random overrides it) and turned the automatic changes off.
+fun nextSpectrumLook(context: ViewContext) {
+    val settings = context.core.settings
+    if (settings.spectrumRandom.value) {
+        SpectrumLook.shuffle()
+        return
+    }
+    settings.spectrumStyle.setValue((settings.spectrumStyle.value + 1).mod(SPECTRUM_STYLE_COUNT))
+    settings.spectrumCycle.setValue(SpectrumCycle.Off)
+}

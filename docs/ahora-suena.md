@@ -507,3 +507,62 @@ cola y los dos compitieron por el servicio.
 - `RadioNotificationManager`: `requested` hace que solo atienda los inicios que pidió.
 
 Commit: 22ea092.
+
+## 2026-12-22 — Modo "Solo espectro" en Reproduciendo
+
+El espectro sin imagen solo existía en pantalla completa. Ahora es un modo más del botón de
+visualización y del menú ⋮, para cualquier fuente.
+
+- Ocupa toda el área de la imagen, de borde a borde; título y botones no se mueven. Las barras de
+  volumen y brillo quedan encima (las dibuja `BrightnessHost`, en la raíz).
+- Tocar cambia el color, mantener presionado abre la pantalla completa y deslizar cambia de canción o
+  carpeta, igual que en la portada (`Modifier.songSwipes`).
+- Con un video se oculta la imagen y sigue el audio; el botón de pantalla completa abre el espectro.
+  Controlando la TV se sigue viendo la portada chica.
+- `Settings.nowPlayingSpectrumOnly` (`now_playing_spectrum_only`, apagado de fábrica); solo cuenta
+  con `nowPlayingSpectrum` encendido. Archivos: `BodyCover.kt`, `AppBar.kt`
+  (`NowPlayingVisualization.SpectrumOnly`).
+- El modo de portada con espectro pasa a llamarse "Imagen + espectro", con icono de imagen e
+  insignia; el icono de ondas es ahora el de "Solo espectro". Texto nuevo `VisualizationSpectrumOnly`.
+
+Publicado en 26.1222.1245 (sin probar en un equipo: el teléfono no estaba conectado).
+
+Commit: pendiente.
+
+## 2026-12-22 — Tocar el espectro lo cambia también con Random
+
+Con Random activado, el toque en Reproduciendo solo cambiaba `spectrumStyle`, que Random ignora: no se
+veía nada, y además ponía `spectrumCycle` en Off (se cortaban los cambios automáticos). La pantalla
+completa sí lo hacía bien.
+
+- `nextSpectrumLook` (`SpectrumLabels.kt`): un solo toque para Imagen + espectro, Video + espectro,
+  Solo espectro y pantalla completa. Con Random pide otra mezcla; sin Random pasa al color siguiente.
+- `shuffleRandom` (`SpectrumVisualizer.kt`) nunca repite la forma ni el color anteriores.
+
+Publicado en 26.1222.1318 (sin probar en un equipo).
+
+Commit: pendiente.
+
+## 2026-12-22 — El mismo espectro al entrar y salir de pantalla completa
+
+Cada espectro (el de Reproduciendo y el de pantalla completa) guardaba su propia mezcla de Random y su
+propio paso de color "por tiempo", y elegía otra al aparecer.
+
+- `ui/components/SpectrumLook.kt` (nuevo): mezcla y paso de color compartidos. `shuffleFor` solo
+  mezcla si cambió la canción (por canción) o se encendió Random, no porque aparezca un espectro.
+- El toque llama a `SpectrumLook.shuffle()`; se quitó `SpectrumFullscreen.reshuffle`.
+
+Commit: pendiente.
+
+## 2026-12-22 — El volumen ya no salta si el dedo se desliza al tocar
+
+Un toque en el que el dedo se mueve un poco cuenta como arrastre, y el arrastre ponía el volumen en la
+posición del dedo de golpe.
+
+- `VolumeBar.kt`: un arrastre que empieza lejos del nivel (más de `DRAG_GRAB_RANGE`, 8%) va hacia el
+  dedo a la velocidad del toque (`volumeTapDuration`) y, al alcanzarlo, lo sigue al instante. Si
+  empieza sobre el nivel es inmediato, como antes.
+- El avance se calcula por cuadro con tope de 50 ms: un cuadro atrasado ya no produce un salto, y no
+  depende de la escala de animaciones de Android.
+
+Commit: pendiente.

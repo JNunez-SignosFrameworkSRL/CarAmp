@@ -2,9 +2,6 @@ package com.junior0310.caramp.ui.components
 
 import com.junior0310.caramp.ui.icons.FaIcons
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -26,9 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -38,7 +35,20 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.ui.helpers.ViewContext
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
+
+// BigCar: a drag starting this close to the level grabs it and moves it at once.
+private const val DRAG_GRAB_RANGE = 0.08f
+private const val GLIDE_MAX_FRAME_SECONDS = 0.05f
+
+/** BigCar: the volume change in progress: where it is going and how fast (volume per second). */
+private class VolumeGlide {
+    var job: Job? = null
+    var goal = 0f
+    var speed = 0f
+}
 
 /**
  * BigCar: vertical volume bar controlling the app's OWN software volume (radio.setAppVolume).
@@ -57,41 +67,63 @@ fun VerticalVolumeBar(
     val ratio = if (casting) boxState?.volume ?: localRatio else localRatio
     val percent = (ratio.coerceIn(0f, 1f) * 100).roundToInt()
 
-    // BigCar: a tap glides to the new level (Settings.volumeTapDuration) instead of jumping, so a tap far up
-    // or down the bar doesn't blast or cut the sound. Dragging stays immediate (it is already
-    // gradual), and a new tap or drag takes over from wherever the glide is.
+    // BigCar: a tap glides to the new level (Settings.volumeTapDuration) instead of jumping, so a tap
+    // far up or down the bar doesn't blast or cut the sound. A drag that starts away from the level
+    // glides to the finger too (a tap that slips a little counts as a drag, and used to jump); one
+    // that starts on the level, or has caught up with the finger, follows it at once.
     val scope = rememberCoroutineScope()
-    val ramp = remember { mutableStateOf<Job?>(null) }
+    val glide = remember { VolumeGlide() }
 
     fun ratioAt(y: Float, heightPx: Float) = (1f - (y / heightPx)).coerceIn(0f, 1f)
 
-    fun applyFromY(y: Float, heightPx: Float) {
-        ramp.value?.cancel()
-        context.core.radio.setAppVolume(ratioAt(y, heightPx))
+    fun setNow(target: Float) {
+        glide.job?.cancel()
+        context.core.radio.setAppVolume(target)
     }
 
-    fun glideFromY(y: Float, heightPx: Float) {
-        ramp.value?.cancel()
-        val target = ratioAt(y, heightPx)
+    fun glideTo(target: Float) {
+        val seconds = context.core.settings.volumeTapDuration.value
         // Controller mode: each step would be a network command to the TV; set it at once.
-        if (context.core.remoteClient.casting.value) {
-            context.core.radio.setAppVolume(target)
+        if (seconds <= 0f || context.core.remoteClient.casting.value) {
+            setNow(target)
             return
         }
-        val durationMs = (context.core.settings.volumeTapDuration.value * 1000).roundToInt()
-        if (durationMs <= 0) {
-            context.core.radio.setAppVolume(target)
-            return
-        }
-        ramp.value = scope.launch {
-            // Linear: an even pace, without the quick middle of the default easing.
-            Animatable(context.core.radio.appVolume).animateTo(
-                target,
-                tween(durationMs, easing = LinearEasing),
-            ) {
-                context.core.radio.setAppVolume(value)
+        glide.job?.cancel()
+        glide.goal = target
+        glide.speed = abs(target - context.core.radio.appVolume) / seconds
+        glide.job = scope.launch {
+            var level = context.core.radio.appVolume
+            var last = withFrameNanos { it }
+            while (level != glide.goal) {
+                val now = withFrameNanos { it }
+                // A late frame must not turn into a jump.
+                val elapsed = ((now - last) / 1_000_000_000f).coerceAtMost(GLIDE_MAX_FRAME_SECONDS)
+                last = now
+                val step = glide.speed * elapsed
+                val left = glide.goal - level
+                level = if (abs(left) <= step) glide.goal else level + sign(left) * step
+                context.core.radio.setAppVolume(level)
             }
         }
+    }
+
+    fun dragStart(target: Float) {
+        if (abs(target - context.core.radio.appVolume) <= DRAG_GRAB_RANGE) setNow(target)
+        else glideTo(target)
+    }
+
+    fun dragTo(target: Float) {
+        if (glide.job?.isActive != true) {
+            setNow(target)
+            return
+        }
+        // Still on its way: head for the finger, never taking longer than a tap would.
+        val seconds = context.core.settings.volumeTapDuration.value.coerceAtLeast(0.1f)
+        glide.goal = target
+        glide.speed = maxOf(
+            glide.speed,
+            abs(target - context.core.radio.appVolume) / seconds,
+        )
     }
 
     // BigCar: keep everything translucent over the spectrum/video — the whole track is faint,
@@ -125,13 +157,15 @@ fun VerticalVolumeBar(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset -> glideFromY(offset.y, heightPx) }
+                    .pointerInput(heightPx) {
+                        detectTapGestures { offset -> glideTo(ratioAt(offset.y, heightPx)) }
                     }
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures { change, _ ->
+                    .pointerInput(heightPx) {
+                        detectVerticalDragGestures(
+                            onDragStart = { offset -> dragStart(ratioAt(offset.y, heightPx)) },
+                        ) { change, _ ->
                             change.consume()
-                            applyFromY(change.position.y, heightPx)
+                            dragTo(ratioAt(change.position.y, heightPx))
                         }
                     },
                 contentAlignment = Alignment.Center,
