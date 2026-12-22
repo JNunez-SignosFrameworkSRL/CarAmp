@@ -1,0 +1,17 @@
+# CarAmp i18n
+
+> Last updated at 12/22/2026, 6:27:15 PM
+
+Read [Translations Guide](https://github.com/zyrouge/caramp/wiki/Translations-Guide) on how CarAmp handles localization.
+
+| Status | Locale | % Translated |
+| --- | --- | --- |
+| ⚠️ | [`de`](https://github.com/zyrouge/caramp/blob/main/i18n/de.toml) | 94.5% |
+| ✅ | [`en`](https://github.com/zyrouge/caramp/blob/main/i18n/en.toml) | 100.0% |
+| ⚠️ | [`es`](https://github.com/zyrouge/caramp/blob/main/i18n/es.toml) | 94.5% |
+| ✅ | [`fr`](https://github.com/zyrouge/caramp/blob/main/i18n/fr.toml) | 100.0% |
+| ⚠️ | [`it`](https://github.com/zyrouge/caramp/blob/main/i18n/it.toml) | 89.9% |
+| ⚠️ | [`ja`](https://github.com/zyrouge/caramp/blob/main/i18n/ja.toml) | 94.5% |
+| ⚠️ | [`pt`](https://github.com/zyrouge/caramp/blob/main/i18n/pt.toml) | 94.5% |
+| ⚠️ | [`ru`](https://github.com/zyrouge/caramp/blob/main/i18n/ru.toml) | 94.5% |
+| ⚠️ | [`zh-Hans`](https://github.com/zyrouge/caramp/blob/main/i18n/zh-Hans.toml) | 85.2% |
