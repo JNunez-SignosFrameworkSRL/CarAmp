@@ -34,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.junior0310.caramp.services.radio.Radio
+import com.junior0310.caramp.ui.view.NowPlayingViewRoute
 import com.junior0310.caramp.ui.components.IconTextBody
 import com.junior0310.caramp.ui.components.LoaderScaffold
 import com.junior0310.caramp.ui.components.SongCard
@@ -191,7 +191,7 @@ private fun FolderContents(
         itemsIndexed(songIds, key = { i, id -> "song:$i-$id" }) { i, songId ->
             context.core.groove.song.get(songId)?.let { song ->
                 SongCard(context, song = song) {
-                    context.core.radio.shorty.playQueue(songIds, Radio.PlayOptions(index = i))
+                    context.core.radio.shorty.playSong(songIds, i)
                 }
             }
         }
@@ -242,7 +242,11 @@ private fun FolderRow(
             modifier = Modifier.size(56.dp),
             onClick = {
                 val ids = folder.allSongIds(context)
-                if (ids.isNotEmpty()) context.core.radio.shorty.playQueue(ids)
+                if (ids.isNotEmpty()) {
+                    context.core.radio.shorty.playQueue(ids)
+                    // BigCar: playing a whole folder goes straight to Now Playing (pending-fixes list).
+                    context.navController.navigate(NowPlayingViewRoute) { launchSingleTop = true }
+                }
             },
         ) {
             Icon(FaIcons.PlayArrow, context.core.t.Play, modifier = Modifier.size(26.dp))

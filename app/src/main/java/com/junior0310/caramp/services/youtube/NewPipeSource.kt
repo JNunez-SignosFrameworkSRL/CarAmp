@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -64,6 +65,16 @@ abstract class NewPipeSource(protected val core: Core) {
         val audioUrl: String,
         val expiresAt: Long,
         val hls: Boolean = false,
+        // BigCar: the audio container's file suffix ("m4a", "webm", "mp3", "opus"), for downloads.
+        val audioSuffix: String? = null,
+    )
+
+    /** BigCar: what a download needs: fresh streams plus the title, uploader and cover to tag. */
+    data class DownloadInfo(
+        val streams: Streams,
+        val title: String,
+        val uploader: String?,
+        val thumbnailUrl: String?,
     )
 
     /** What the History and Favorites tabs persist about an item: enough to list and replay it. */
@@ -150,6 +161,21 @@ abstract class NewPipeSource(protected val core: Core) {
     /** Whether a search / playlist / suggestion item is listed at all. */
     protected open fun accepts(item: StreamInfoItem) = true
 
+    /** BigCar: the streams to download; by default the ones played. */
+    protected open fun pickDownload(key: String, info: StreamInfo): Streams = pickStreams(key, info)
+
+    /** BigCar: fresh (uncached) streams and tags for a download. Blocking (network). */
+    fun resolveDownload(key: String): DownloadInfo {
+        kotlinx.coroutines.runBlocking { ensureInitialized() }
+        val info = StreamInfo.getInfo(service, urlOf(key))
+        return DownloadInfo(
+            streams = pickDownload(key, info),
+            title = info.name,
+            uploader = info.uploaderName?.takeIf { it.isNotBlank() },
+            thumbnailUrl = info.thumbnails.maxByOrNull { it.width * it.height }?.url,
+        )
+    }
+
     // ---- Shared ----
 
     private val songs = ConcurrentHashMap<String, Song>()
@@ -157,8 +183,26 @@ abstract class NewPipeSource(protected val core: Core) {
     private val streams = ConcurrentHashMap<String, Streams>()
 
     // BigCar: kept here (not in the view) so query + results survive going to Now Playing and back.
-    private val _query = MutableStateFlow("")
-    val query = _query.asStateFlow()
+    // BigCar: the search text is Core.musicQuery, shared with the other music sources.
+    private val _query get() = core.musicQuery
+    val query: StateFlow<String> get() = core.musicQuery
+
+    // BigCar: the terms this source last searched (null: none / cleared), to know whether the
+    // shared text changed in another tab since.
+    @Volatile
+    private var lastSearched: String? = null
+
+    /**
+     * BigCar: called when this source's search opens: if the shared text was changed in another tab,
+     * search it here too (or go back to the suggestions when it was cleared).
+     */
+    fun followSharedQuery() {
+        val terms = _query.value.trim()
+        when {
+            terms.isEmpty() -> if (_searchState.value != SearchState.Idle) cancelSearch()
+            terms != lastSearched -> search(terms)
+        }
+    }
     private val _searchState = MutableStateFlow<SearchState>(SearchState.Idle)
     val searchState = _searchState.asStateFlow()
 
@@ -215,13 +259,46 @@ abstract class NewPipeSource(protected val core: Core) {
     private val historyFile get() = "${filePrefix}_history.json"
     private val savedFile get() = "${filePrefix}_saved.json"
     private val suggestionsFile get() = "${filePrefix}_suggestions.json"
+    private val keptFile get() = "${filePrefix}_kept.json"
+    private val queueFile get() = "${filePrefix}_queue.json"
+    private var queueIds: List<String> = emptyList()
+
+    // BigCar: songs added to a user list (Playlist): their title, artist and cover are kept here so
+    // the list still shows them after a restart (only History / Favorites were stored before).
+    @Volatile
+    private var kept: List<String> = emptyList()
 
     /** Loads History, Favorites and suggestions. Called from the subclass init (abstract members). */
     protected fun loadStored() {
         _history.value = load(historyFile)
         _saved.value = load(savedFile)
         _suggestions.value = load(suggestionsFile)
+        kept = load(keptFile)
+        load(queueFile)
     }
+
+    /** BigCar: remembers the queue's songs of this source, so it can be restored after a restart. */
+    fun keepQueue(songIds: List<String>) {
+        val ids = songIds.filter { owns(it) }.distinct()
+        if (ids == queueIds) return
+        queueIds = ids
+        ids.forEach { id -> snapshot(id)?.let { stored.putIfAbsent(id, it) } }
+        persist(queueFile, ids)
+    }
+
+    /** BigCar: remembers [songId]'s details because a user list now holds it. */
+    @Synchronized
+    fun keep(songId: String) {
+        if (songId in kept) return
+        val video = snapshot(songId) ?: return
+        stored[songId] = video
+        kept = kept + songId
+        persist(keptFile, kept)
+    }
+
+    /** BigCar: the song id a list path ("youtube/<key>", see [Song.path]) stands for, or null. */
+    fun songIdOfPath(path: String): String? =
+        path.takeIf { it.startsWith("$filePrefix/") }?.let { idPrefix + it.removePrefix("$filePrefix/") }
 
     fun owns(songId: String) = songId.startsWith(idPrefix)
 
@@ -229,7 +306,11 @@ abstract class NewPipeSource(protected val core: Core) {
         _query.value = value
     }
 
+    // BigCar: related items of songs resolved before their turn; see [resolve].
+    private val relatedAhead = ConcurrentHashMap<String, List<String>>()
+
     fun recordPlayed(songId: String) {
+        relatedAhead.remove(songId)?.let { setSuggestions(it) }
         val video = snapshot(songId) ?: return
         stored[songId] = video
         _history.value = (listOf(songId) + _history.value.filter { it != songId }).take(MAX_HISTORY)
@@ -321,6 +402,7 @@ abstract class NewPipeSource(protected val core: Core) {
     fun search(query: String) {
         val terms = query.trim()
         if (terms.isEmpty()) return
+        lastSearched = terms
         searchJob?.cancel()
         moreJob?.cancel()
         closeList()
@@ -484,6 +566,7 @@ abstract class NewPipeSource(protected val core: Core) {
     /** Stops the running search (if any) and goes back to the suggestions. */
     @Synchronized
     fun cancelSearch() {
+        lastSearched = null
         searchJob?.cancel()
         searchJob = null
         moreJob?.cancel()
@@ -782,7 +865,12 @@ abstract class NewPipeSource(protected val core: Core) {
         val info = StreamInfo.getInfo(service, urlOf(key))
         // BigCar: what the service suggests next for this item becomes the Search tab's suggestions.
         try {
-            registerAll(info.relatedItems).takeIf { it.isNotEmpty() }?.let { setSuggestions(it) }
+            registerAll(info.relatedItems).takeIf { it.isNotEmpty() }?.let {
+                // Only for what plays: the next song is resolved ahead (also when one is added to the
+                // queue), and the list changed under the user's finger. Its turn comes when it plays.
+                val songId = idPrefix + key
+                if (core.radio.queue.currentSongId == songId) setSuggestions(it) else relatedAhead[songId] = it
+            }
         } catch (err: Throwable) {
             Logger.warn(tag, "no related items for $key", err)
         }
@@ -794,6 +882,15 @@ abstract class NewPipeSource(protected val core: Core) {
     /** Drops the cached streams of [key] (after a playback error) so the next play re-resolves. */
     fun invalidate(key: String) {
         streams.remove(key)
+    }
+
+    /**
+     * BigCar: the service refused a stream link (HTTP 403). After a while the extractor's cached
+     * session (player code, client version) can go stale and every new link is refused until the
+     * app restarts; this does what the restart did: forget it all so the next resolve starts fresh.
+     */
+    open fun resetSession() {
+        streams.clear()
     }
 
     companion object {

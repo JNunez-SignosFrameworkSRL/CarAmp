@@ -6,6 +6,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
+import android.os.SystemClock
+import com.junior0310.caramp.utils.Logger
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 /**
@@ -21,12 +25,51 @@ import kotlin.math.min
 class ChunkedDataSource(
     private val upstreamFactory: DataSource.Factory,
     private val chunkSize: Long,
+    private val links: Links? = null,
 ) : BaseDataSource(true) {
     class Factory(
         private val upstreamFactory: DataSource.Factory,
         private val chunkSize: Long = DEFAULT_CHUNK_SIZE,
+        refresher: LinkRefresher? = null,
     ) : DataSource.Factory {
-        override fun createDataSource() = ChunkedDataSource(upstreamFactory, chunkSize)
+        private val links = refresher?.let { Links(it) }
+        override fun createDataSource() = ChunkedDataSource(upstreamFactory, chunkSize, links)
+    }
+
+    /**
+     * BigCar: gives a fresh link for the same stream when the server refuses one (HTTP 403).
+     * YouTube binds each link to the IP that resolved it, so after the connection drops and comes
+     * back (new IP) every further range was refused and the buffer stopped growing until it ran out.
+     * Called on the loading thread; may block. Returns null when there is no equivalent link.
+     */
+    fun interface LinkRefresher {
+        fun refresh(refused: Uri): Uri?
+    }
+
+    /** BigCar: original link -> its latest replacement, shared by every source of one player load. */
+    class Links(private val refresher: LinkRefresher) {
+        private val replaced = ConcurrentHashMap<String, Uri>()
+        private val lastRefresh = ConcurrentHashMap<String, Long>()
+
+        fun current(original: Uri): Uri = replaced[original.toString()] ?: original
+
+        /** A new link for [original], at most once per [MIN_REFRESH_GAP_MS]; null if none. */
+        fun refresh(original: Uri): Uri? {
+            val key = original.toString()
+            val now = SystemClock.elapsedRealtime()
+            val last = lastRefresh[key]
+            if (last != null && now - last < MIN_REFRESH_GAP_MS) return null
+            lastRefresh[key] = now
+            val fresh = try {
+                refresher.refresh(original)
+            } catch (err: Throwable) {
+                Logger.warn(TAG, "could not refresh a refused link", err)
+                null
+            } ?: return null
+            replaced[key] = fresh
+            Logger.warn(TAG, "refused link replaced; loading continues")
+            return fresh
+        }
     }
 
     private var dataSpec: DataSpec? = null
@@ -112,13 +155,18 @@ class ChunkedDataSource(
         val end = effectiveEnd()
         val length = if (end == C.LENGTH_UNSET.toLong()) chunkSize else min(chunkSize, end - position)
         if (length <= 0L) return false
-        val source = upstreamFactory.createDataSource()
-        val opened = source.open(
-            spec.buildUpon()
-                .setPosition(position)
-                .setLength(length)
-                .build()
-        )
+        var source = upstreamFactory.createDataSource()
+        val chunk = spec.buildUpon().setPosition(position).setLength(length)
+        val opened = try {
+            source.open(chunk.setUri(links?.current(spec.uri) ?: spec.uri).build())
+        } catch (err: HttpDataSource.InvalidResponseCodeException) {
+            // BigCar: a refused link: continue at the same byte with a fresh link of the stream.
+            val fresh = if (err.responseCode == 403) links?.refresh(spec.uri) else null
+            if (fresh == null) throw err
+            runCatching { source.close() }
+            source = upstreamFactory.createDataSource()
+            source.open(chunk.setUri(fresh).build())
+        }
         upstream = source
         chunkRemaining = if (opened == C.LENGTH_UNSET.toLong()) length else min(opened, length)
         if (resourceLength == C.LENGTH_UNSET.toLong()) {
@@ -138,6 +186,8 @@ class ChunkedDataSource(
 
     companion object {
         const val DEFAULT_CHUNK_SIZE = 1L shl 20 // 1 MB
+        private const val TAG = "ChunkedDataSource"
+        private const val MIN_REFRESH_GAP_MS = 10_000L
 
         // "Content-Range: bytes 0-1048575/22757543" -> 22757543
         private fun parseResourceLength(headers: Map<String, List<String>>): Long {

@@ -127,6 +127,10 @@ fun PlaylistView(context: ViewContext, route: PlaylistViewRoute) {
                         songIds = songIds,
                         type = SongListType.Playlist,
                         disableHeartIcon = isFavoritesPlaylist,
+                        // BigCar: drag songs to reorder the list (not in imported m3u files).
+                        onReorder = playlist?.takeIf { it.isNotLocal }?.let {
+                            { order -> context.core.groove.playlist.update(it.id, order) }
+                        },
                         trailingOptionsContent = { _, song, onDismissRequest ->
                             playlist?.takeIf { it.isNotLocal }?.let {
                                 DropdownMenuItem(

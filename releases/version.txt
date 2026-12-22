@@ -3,6 +3,45 @@
 # Formato: una línea con solo la versión (YY.MDD.HHMM) y debajo sus cambios, uno por línea con "- ".
 # La más nueva arriba. Las líneas que empiezan con "#" no se muestran.
 
+26.1221.2223
+- YouTube y SoundCloud: cada canción de las listas tiene su menú ⋮ (reproducir a continuación, agregar a la cola, agregar a una lista, favorito, descargar).
+- Las listas propias ahora guardan canciones de YouTube y SoundCloud (antes se perdían sin aviso). Si no hay ninguna lista, pide el nombre de una nueva.
+- Nueva pestaña Listas en la barra inferior de Música local, YouTube y SoundCloud, para llegar directo a las listas propias. Cada fuente tiene las suyas.
+- Listas se puede ver como cuadrícula o como filas (portada, nombre, cantidad de canciones y ▶).
+- Una canción ya no se repite dentro de una lista. Al agregarla, las listas que ya la tienen aparecen marcadas con "Ya está en la lista".
+- "Añadir a la cola" pone la canción después de la actual y de las que ya agregaste, y no al final de las que siguen solas.
+- Corregido: al reiniciar la app se perdían de la cola canciones de YouTube y SoundCloud.
+- Las sugerencias de YouTube y SoundCloud ya no cambian al agregar una canción a la cola, solo al reproducir.
+- Botón Cola en el mini reproductor, y aviso "Añadida a la cola" con "Ver cola" al agregar canciones.
+- Al tocar una canción se reproduce ya sin borrar la cola: entra después de la actual y las demás siguen ahí.
+- En la cola y en las listas (orden Personalizado) se puede cambiar el orden: mantener presionada una canción y arrastrarla.
+- Cola: casilla "Seleccionar todas" arriba, y el botón de borrar (papelera) quita solo las canciones marcadas.
+- Corregido: la app podía cerrarse con error al abrirla, al iniciar la notificación de reproducción.
+- Corregido: al quitar varias canciones de la cola a la vez podían quitarse otras.
+- Corregido: al abrir desde la hoja de pestañas una que no está en la barra, volvía a Canciones.
+- Volumen bajo al iniciar (Configuración → Reproductor, 30% de fábrica): al abrir la app o al encender el auto, si el volumen está más alto empieza en ese nivel.
+- Al tocar un punto de la barra de volumen, el volumen llega ahí de a poco (2 segundos) en vez de saltar. El tiempo se cambia en Configuración → Reproductor (0 a 5 s).
+- Teclado de CarAmp: nueva tecla abajo a la izquierda para ocultarlo; al tocar el cuadro de texto vuelve.
+- Música local, YouTube y SoundCloud comparten el texto de búsqueda (al cambiar de pestaña busca solo); la radio tiene su búsqueda aparte.
+
+26.1216.2051
+- YouTube: si se corta internet y vuelve, la canción sigue cargando por delante (antes dejaba de cargar hasta agotar lo ya cargado).
+- Corregido: después de un rato, las descargas de YouTube fallaban con "No se pudo descargar" hasta cerrar y volver a abrir la app. Ahora la app renueva sola la sesión de YouTube y reintenta; lo mismo al reproducir.
+- Si una descarga falla, el aviso dice en qué paso y por qué.
+- Historial de actualizaciones y el aviso de nueva versión usan casi todo el ancho de la pantalla en el auto y la TV (antes quedaban en una columna angosta en el centro).
+
+26.1216.1315
+- Corregido: con muchas novedades, el aviso de nueva versión tapaba el botón Actualizar; ahora la lista se desplaza y los botones quedan visibles.
+- Música local, vista Árbol: el ▶ de una carpeta pasa directo a Reproduciendo.
+- YouTube y SoundCloud cargan mucho más por delante (en audio, casi la canción entera) y la barra de progreso muestra lo cargado, atenuado.
+- Arreglos pendientes: se pueden agregar fotos (cámara o imagen de la galería) a cada arreglo.
+
+26.1216.0124
+- Brillo automático por horario (Configuración → Reproduciendo): por ejemplo 16:00 → 70 %, 19:00 → 30 %, 07:00 → 100 %.
+- Con el horario encendido, si cambiás el brillo a mano aparece un botón Auto en la barra de brillo que vuelve al nivel del horario.
+- Descargar canciones de YouTube y SoundCloud (⋮ de abajo en Reproduciendo): solo audio (.m4a) o video completo (.mp4), a una carpeta de tu música (por defecto "Descargas"); aparecen en la música local con título, artista y portada.
+- Al tocar la X de un buscador, el cursor queda en el cuadro para escribir de nuevo.
+
 26.1216.0033
 - Nueva lista oculta "Arreglos pendientes": mantener presionado 5 s Configuración → Actualizaciones para anotar arreglos, verlos, editarlos o borrarlos.
 

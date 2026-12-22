@@ -42,6 +42,7 @@ fun UpdateDialog(context: ViewContext) {
     }.orEmpty()
 
     ScaffoldDialog(
+        wide = true, // BigCar: the notes of every missed version can be long
         onDismissRequest = { if (downloading == null) updater.dismiss() },
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

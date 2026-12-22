@@ -23,12 +23,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.services.groove.Playlist
+import com.junior0310.caramp.services.youtube.NewPipeSource
 import com.junior0310.caramp.ui.helpers.ViewContext
 
 @Composable
 fun NewPlaylistDialog(
     context: ViewContext,
     initialSongIds: List<String> = listOf(),
+    // BigCar: the source the list belongs to (null: local) while it has no songs to tell it.
+    source: NewPipeSource? = initialSongIds.firstOrNull()?.let { context.core.newPipeSourceOf(it) },
     onDone: (Playlist) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
@@ -81,11 +84,12 @@ fun NewPlaylistDialog(
             TextButton(
                 enabled = input.isNotBlank(),
                 onClick = {
-                    val playlist = context.core.groove.playlist.create(
-                        title = input,
-                        songIds = songIds.toList(),
-                    )
-                    onDone(playlist)
+                    // BigCar: a mixed queue makes one list per source, all with this name.
+                    songIds.groupBy { context.core.newPipeSourceOf(it) }
+                        .ifEmpty { mapOf(source to emptyList()) }
+                        .forEach { (owner, ids) ->
+                            onDone(context.core.groove.playlist.create(input, ids, owner))
+                        }
                 }
             ) {
                 Text(context.core.t.Done)
@@ -97,6 +101,7 @@ fun NewPlaylistDialog(
         PlaylistManageSongsDialog(
             context,
             selectedSongIds = songIdsImmutable,
+            source = source,
             onDone = {
                 showSongsPicker = false
                 songIds.clear()

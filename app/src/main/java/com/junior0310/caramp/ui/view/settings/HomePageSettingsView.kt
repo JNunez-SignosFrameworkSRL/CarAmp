@@ -96,6 +96,13 @@ fun HomePageSettingsView(context: ViewContext) {
                         satisfies = { it.size in 2..8 },
                         onChange = { value ->
                             context.core.settings.homeTabs.setValue(value)
+                            // BigCar: the open tab was turned off: go to Songs (or the first one on).
+                            // Not done in Home, where it also undid opening a tab from the tab sheet.
+                            if (context.core.settings.lastHomeTab.value !in value) {
+                                context.core.settings.lastHomeTab.setValue(
+                                    HomePage.Songs.takeIf { it in value } ?: value.first()
+                                )
+                            }
                         }
                     )
                     HorizontalDivider()

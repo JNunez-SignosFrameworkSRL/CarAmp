@@ -5,9 +5,12 @@ import com.junior0310.caramp.ui.icons.FaIcons
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.junior0310.caramp.services.groove.MediaExposer
@@ -126,11 +130,78 @@ fun PlaylistTile(context: ViewContext, playlist: Playlist) {
     }
 }
 
+// BigCar: a list as a row: cover, name over song count, play at the right. A long press opens the
+// menu, which is also at the top of the list's own page.
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PlaylistRow(context: ViewContext, playlist: Playlist) {
+    val updateId by context.core.groove.playlist.updateId.collectAsState()
+    val songsCount = remember(updateId, playlist) { playlist.getSongIds(context.core).size }
+    var showOptionsMenu by remember { mutableStateOf(false) }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onLongClick = { showOptionsMenu = true },
+                onClick = { context.navController.navigate(PlaylistViewRoute(playlist.id)) },
+            )
+            .padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+    ) {
+        Box {
+            AsyncImage(
+                remember(updateId, playlist) {
+                    playlist.createArtworkImageRequest(context.core).build()
+                },
+                null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(10.dp)),
+            )
+            PlaylistDropdownMenu(
+                context,
+                playlist,
+                expanded = showOptionsMenu,
+                onDismissRequest = { showOptionsMenu = false },
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 15.dp)
+        ) {
+            Text(
+                playlist.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                context.core.t.XSongs(songsCount.toString()),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+            )
+        }
+        IconButton(
+            onClick = {
+                context.core.radio.shorty.playQueue(playlist.getSortedSongIds(context.core))
+            }
+        ) {
+            Icon(FaIcons.PlayArrow, null)
+        }
+    }
+}
+
 @Composable
 fun PlaylistDropdownMenu(
     context: ViewContext,
     playlist: Playlist,
     expanded: Boolean,
+    // BigCar: opened while choosing a list to add songs to: only what manages the list itself
+    // (rename, delete); playing, queueing, exporting... make no sense there.
+    picking: Boolean = false,
     onSongsChanged: (() -> Unit) = {},
     onRename: (() -> Unit) = {},
     onDelete: (() -> Unit) = {},
@@ -170,110 +241,114 @@ fun PlaylistDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest
     ) {
-        DropdownMenuItem(
-            leadingIcon = {
-                Icon(FaIcons.PlaylistPlay, null)
-            },
-            text = {
-                Text(context.core.t.ShufflePlay)
-            },
-            onClick = {
-                onDismissRequest()
-                context.core.radio.shorty.playQueue(
-                    playlist.getSortedSongIds(context.core),
-                    shuffle = true,
-                )
-            }
-        )
-        DropdownMenuItem(
-            leadingIcon = {
-                Icon(FaIcons.PlaylistPlay, null)
-            },
-            text = {
-                Text(context.core.t.PlayNext)
-            },
-            onClick = {
-                onDismissRequest()
-                context.core.radio.queue.add(
-                    playlist.getSortedSongIds(context.core),
-                    context.core.radio.queue.currentSongIndex + 1
-                )
-            }
-        )
-        DropdownMenuItem(
-            leadingIcon = {
-                Icon(FaIcons.PlaylistPlay, null)
-            },
-            text = {
-                Text(context.core.t.AddToQueue)
-            },
-            onClick = {
-                onDismissRequest()
-                context.core.radio.queue.add(playlist.getSongIds(context.core))
-            }
-        )
-        DropdownMenuItem(
-            leadingIcon = {
-                Icon(FaIcons.PlaylistAdd, null)
-            },
-            text = {
-                Text(context.core.t.AddToPlaylist)
-            },
-            onClick = {
-                onDismissRequest()
-                showAddToPlaylistDialog = true
-            }
-        )
-        if (playlist.isNotLocal) {
+        if (!picking) {
+            DropdownMenuItem(
+                leadingIcon = {
+                    Icon(FaIcons.PlaylistPlay, null)
+                },
+                text = {
+                    Text(context.core.t.ShufflePlay)
+                },
+                onClick = {
+                    onDismissRequest()
+                    context.core.radio.shorty.playQueue(
+                        playlist.getSortedSongIds(context.core),
+                        shuffle = true,
+                    )
+                }
+            )
+            DropdownMenuItem(
+                leadingIcon = {
+                    Icon(FaIcons.PlaylistPlay, null)
+                },
+                text = {
+                    Text(context.core.t.PlayNext)
+                },
+                onClick = {
+                    onDismissRequest()
+                    context.core.radio.queue.add(
+                        playlist.getSortedSongIds(context.core),
+                        context.core.radio.queue.currentSongIndex + 1
+                    )
+                }
+            )
+            DropdownMenuItem(
+                leadingIcon = {
+                    Icon(FaIcons.PlaylistPlay, null)
+                },
+                text = {
+                    Text(context.core.t.AddToQueue)
+                },
+                onClick = {
+                    onDismissRequest()
+                    context.core.radio.queue.enqueue(playlist.getSongIds(context.core))
+                }
+            )
             DropdownMenuItem(
                 leadingIcon = {
                     Icon(FaIcons.PlaylistAdd, null)
                 },
                 text = {
-                    Text(context.core.t.ManageSongs)
+                    Text(context.core.t.AddToPlaylist)
                 },
                 onClick = {
                     onDismissRequest()
-                    showSongsPicker = true
+                    showAddToPlaylistDialog = true
                 }
             )
-        }
-        DropdownMenuItem(
-            leadingIcon = {
-                Icon(FaIcons.Info, null)
-            },
-            text = {
-                Text(context.core.t.Details)
-            },
-            onClick = {
-                onDismissRequest()
-                showInfoDialog = true
+            if (playlist.isNotLocal) {
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(FaIcons.PlaylistAdd, null)
+                    },
+                    text = {
+                        Text(context.core.t.ManageSongs)
+                    },
+                    onClick = {
+                        onDismissRequest()
+                        showSongsPicker = true
+                    }
+                )
             }
-        )
-        if (playlist.isNotLocal) {
             DropdownMenuItem(
                 leadingIcon = {
-                    Icon(FaIcons.Save, null)
+                    Icon(FaIcons.Info, null)
                 },
                 text = {
-                    Text(context.core.t.Export)
+                    Text(context.core.t.Details)
                 },
                 onClick = {
                     onDismissRequest()
-                    try {
-                        savePlaylistLauncher.launch("${playlist.title}.m3u")
-                    } catch (err: Exception) {
-                        Logger.error("PlaylistTile", "export failed", err)
-                        Toast.makeText(
-                            context.activity,
-                            context.core.t.ExportFailedX(
-                                err.localizedMessage ?: err.toString()
-                            ),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    showInfoDialog = true
                 }
             )
+            if (playlist.isNotLocal) {
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(FaIcons.Save, null)
+                    },
+                    text = {
+                        Text(context.core.t.Export)
+                    },
+                    onClick = {
+                        onDismissRequest()
+                        try {
+                            savePlaylistLauncher.launch("${playlist.title}.m3u")
+                        } catch (err: Exception) {
+                            Logger.error("PlaylistTile", "export failed", err)
+                            Toast.makeText(
+                                context.activity,
+                                context.core.t.ExportFailedX(
+                                    err.localizedMessage ?: err.toString()
+                                ),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                )
+            }
+        }
+        if (playlist.isNotLocal) {
             DropdownMenuItem(
                 leadingIcon = {
                     Icon(FaIcons.Edit, null)
@@ -321,6 +396,7 @@ fun PlaylistDropdownMenu(
         PlaylistManageSongsDialog(
             context,
             selectedSongIds = playlist.getSongIds(context.core),
+            source = context.core.newPipeSourceOf(playlist.id),
             onDone = {
                 context.core.groove.playlist.update(playlist.id, it)
                 onSongsChanged()

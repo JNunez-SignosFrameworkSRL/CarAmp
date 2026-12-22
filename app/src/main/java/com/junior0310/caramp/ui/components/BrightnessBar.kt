@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.ui.icons.FaIcons
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -176,22 +178,30 @@ private fun rememberSystemBrightnessRatio(context: ViewContext): State<Float> {
     return state
 }
 
+/**
+ * BigCar: writes the unit's system brightness (Screen mode). False when the one-time WRITE_SETTINGS
+ * grant is missing. Shared by the bar and the brightness schedule (services/BrightnessSchedule.kt).
+ */
+fun writeSystemBrightness(app: Context, ratio: Float): Boolean {
+    if (!Settings.System.canWrite(app)) return false
+    Settings.System.putInt(
+        app.contentResolver,
+        Settings.System.SCREEN_BRIGHTNESS_MODE,
+        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+    )
+    Settings.System.putInt(
+        app.contentResolver,
+        Settings.System.SCREEN_BRIGHTNESS,
+        (ratio.coerceIn(0f, 1f) * 255).roundToInt().coerceIn(1, 255),
+    )
+    return true
+}
+
 fun applyBrightness(context: ViewContext, value: Float) {
     val ratio = value.coerceIn(0f, 1f)
     if (context.core.settings.brightnessMode.value == BrightnessMode.Screen) {
         val app = context.core.applicationContext
-        if (Settings.System.canWrite(app)) {
-            Settings.System.putInt(
-                app.contentResolver,
-                Settings.System.SCREEN_BRIGHTNESS_MODE,
-                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
-            )
-            Settings.System.putInt(
-                app.contentResolver,
-                Settings.System.SCREEN_BRIGHTNESS,
-                (ratio * 255).roundToInt().coerceIn(1, 255),
-            )
-        } else {
+        if (!writeSystemBrightness(app, ratio)) {
             context.activity.startActivity(
                 Intent(
                     Settings.ACTION_MANAGE_WRITE_SETTINGS,
@@ -417,5 +427,25 @@ fun VerticalBrightnessBar(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
         )
+        // BigCar: with the brightness schedule on, after a manual change an "Auto" chip returns to
+        // the level the schedule sets for this time (±1 tolerates Screen mode's 0..255 rounding).
+        val target by context.core.brightnessSchedule.target.collectAsState()
+        target?.takeIf { abs(it - percent) > 1 }?.let { level ->
+            Text(
+                context.core.t.BrightnessAuto,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(fillColor)
+                    .clickable {
+                        // False only in Screen mode without the grant: this opens the grant screen.
+                        if (!context.core.brightnessSchedule.applyNow()) {
+                            applyBrightness(context, level / 100f)
+                        }
+                    }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+        }
     }
 }

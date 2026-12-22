@@ -33,6 +33,15 @@ class AudioMetadataParser private constructor() {
 
     external fun readMetadata(filename: String, fd: Int): Boolean
 
+    // BigCar: tags a downloaded file (plain path). See AudioMetadataParser.cpp.
+    private external fun writeMetadata(
+        path: String,
+        title: String?,
+        artist: String?,
+        mimeType: String?,
+        picture: ByteArray?,
+    ): Boolean
+
     fun toMetadata(): AudioMetadata {
         val (discNumber, discTotal) = parseSlashedNumber(tags["DISCNUMBER"]?.firstOrNull() ?: "")
         val (trackNumber, trackTotal) = parseSlashedNumber(tags["TRACKNUMBER"]?.firstOrNull() ?: "")
@@ -71,6 +80,15 @@ class AudioMetadataParser private constructor() {
             }
             return parser.toMetadata()
         }
+
+        /** BigCar: writes title / artist / cover (JPEG or PNG) into the file at [path]. */
+        fun write(
+            path: String,
+            title: String?,
+            artist: String?,
+            mimeType: String?,
+            picture: ByteArray?,
+        ): Boolean = AudioMetadataParser().writeMetadata(path, title, artist, mimeType, picture)
 
         private fun parseSlashedNumber(text: String): Pair<Int?, Int?> {
             val split = text.split("/")

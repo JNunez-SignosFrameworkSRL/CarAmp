@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import com.junior0310.caramp.ui.components.QueueAddedMessage
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -202,6 +203,8 @@ fun BaseView(core: Core, activity: MainActivity) {
                 }
                 }
             }
+            // BigCar: "Added to queue" + "View queue", on any page.
+            QueueAddedMessage(context)
             BrightnessHost(context)
             // BigCar: on a TV box, the code a phone must type to pair (remote control).
             RemotePairingOverlay(context)

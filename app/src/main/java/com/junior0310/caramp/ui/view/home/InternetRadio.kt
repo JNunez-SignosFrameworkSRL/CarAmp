@@ -1,5 +1,8 @@
 package com.junior0310.caramp.ui.view.home
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import com.junior0310.caramp.ui.components.MarqueeText
@@ -131,6 +134,8 @@ private fun ViewContext.languageTag(): String? =
  */
 @Composable
 private fun RadioExploreView(context: ViewContext) {
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     var pickingCountry by rememberSaveable { mutableStateOf(false) }
     if (pickingCountry) {
         RadioCountryPicker(context, onClose = { pickingCountry = false })
@@ -162,7 +167,9 @@ private fun RadioExploreView(context: ViewContext) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(searchFocus),
                 value = query,
                 onValueChange = { stations.setQuery(it) },
                 singleLine = true,
@@ -180,7 +187,12 @@ private fun RadioExploreView(context: ViewContext) {
                     if (query.isNotEmpty() || genre != null) {
                         IconButton(
                             modifier = Modifier.size(56.dp),
-                            onClick = { stations.clearSearch() },
+                            // BigCar: clearing keeps the cursor in the box (and the keyboard up) to type right away.
+                            onClick = {
+                                stations.clearSearch()
+                                searchFocus.requestFocus()
+                                keyboard?.show()
+                            },
                         ) {
                             Icon(FaIcons.Close, null, modifier = Modifier.size(26.dp))
                         }
@@ -458,6 +470,8 @@ private fun RadioResultsHeader(title: String, onBack: () -> Unit) {
  */
 @Composable
 private fun RadioCountryPicker(context: ViewContext, onClose: () -> Unit) {
+    val filterFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val stations = context.core.stations
     val countries by stations.countries.collectAsState()
     val loading by stations.countriesLoading.collectAsState()
@@ -492,7 +506,8 @@ private fun RadioCountryPicker(context: ViewContext, onClose: () -> Unit) {
         OutlinedTextField(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .focusRequester(filterFocus),
             value = filter,
             onValueChange = { filter = it },
             singleLine = true,
@@ -503,7 +518,12 @@ private fun RadioCountryPicker(context: ViewContext, onClose: () -> Unit) {
             leadingIcon = { Icon(FaIcons.Search, null, modifier = Modifier.size(26.dp)) },
             trailingIcon = {
                 if (filter.isNotEmpty()) {
-                    IconButton(modifier = Modifier.size(56.dp), onClick = { filter = "" }) {
+                    // BigCar: clearing keeps the cursor in the box (and the keyboard up) to type right away.
+                    IconButton(modifier = Modifier.size(56.dp), onClick = {
+                        filter = ""
+                        filterFocus.requestFocus()
+                        keyboard?.show()
+                    }) {
                         Icon(FaIcons.Close, null, modifier = Modifier.size(26.dp))
                     }
                 }

@@ -112,6 +112,21 @@ class MediaExposer(private val core: Core) {
         return count
     }
 
+    /**
+     * BigCar: adds one new file (a finished download) to the library without a full scan. Its path
+     * is its document id ("primary:Music/Descargas/x.m4a"), the same form a scan builds from the
+     * tree id plus the names below it, so the next full scan keeps it as the same song.
+     */
+    suspend fun addFile(uri: Uri) {
+        val file = DocumentFileX.fromSingleUri(core.applicationContext, uri) ?: return
+        val path = SimplePath(DocumentFileX.getParentPathOfSingleUri(uri) ?: return)
+        val cycle = ScanCycle.create(core)
+        withContext(Dispatchers.IO) {
+            scanMediaFile(cycle, path, file)
+        }
+        emitFinish()
+    }
+
     private suspend fun scanMediaTree(cycle: ScanCycle, path: SimplePath, file: DocumentFileX) {
         try {
             if (!cycle.filter.isWhitelisted(path.pathString)) {

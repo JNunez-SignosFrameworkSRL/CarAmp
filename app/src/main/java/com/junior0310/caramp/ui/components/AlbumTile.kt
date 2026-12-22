@@ -110,7 +110,7 @@ fun AlbumDropdownMenu(
             },
             onClick = {
                 onDismissRequest()
-                context.core.radio.queue.add(album.getSortedSongIds(context.core))
+                context.core.radio.queue.enqueue(album.getSortedSongIds(context.core))
             }
         )
         DropdownMenuItem(

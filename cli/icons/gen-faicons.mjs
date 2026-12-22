@@ -66,13 +66,19 @@ const MAP = {
     FavoriteBorder: ["star"],
     FilterAlt: ["filter"],
     FindInPage: ["file-magnifying-glass"],
+    // BigCar: download of YouTube / SoundCloud songs.
+    Download: ["download"],
+    FileAudio: ["file-audio"],
+    FileVideo: ["file-video"],
     Folder: ["folder"],
     FolderCopy: ["folders"],
     FolderOpen: ["folder-open"],
+    FolderPlus: ["folder-plus"],
     FormatSize: ["text-size"],
     Forward30: ["rotate-right"],
     GraphicEq: ["waveform-lines"],
     GridView: ["grid-2"],
+    ListView: ["list", { mirror: true }],
     Group: ["user-group"],
     Headphones: ["headphones"],
     Headset: ["headset"],
@@ -80,6 +86,8 @@ const MAP = {
     Home: ["house"],
     Icons: ["icons"],
     Image: ["image"],
+    // BigCar: photos on a pending fix.
+    Camera: ["camera"],
     ImportExport: ["arrow-down-arrow-up"],
     Info: ["circle-info"],
     KeyboardDoubleArrowLeft: ["angles-left"],
@@ -138,6 +146,8 @@ const MAP = {
     LocationDot: ["location-dot"],
     // BigCar: CarAmp keyboard (IME) special keys.
     KeyBackspace: ["delete-left"],
+    // BigCar: the keyboard's "hide" key.
+    KeyHide: ["keyboard-down"],
     KeyShift: ["up"],
     KeyShiftOn: ["up", { useSolid: true }],
     KeyCapsLock: ["up-to-line", { useSolid: true }],

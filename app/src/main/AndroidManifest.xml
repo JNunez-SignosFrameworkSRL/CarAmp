@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- BigCar: downloads of YouTube / SoundCloud songs keep running with the app in the background. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- BigCar: RECORD_AUDIO is required by android.media.audiofx.Visualizer to read the
          output-mix FFT for the spectrum. MODIFY_AUDIO_SETTINGS is needed to attach effects. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -75,6 +77,11 @@
             android:foregroundServiceType="mediaPlayback"
             android:stopWithTask="true" />
 
+        <!-- BigCar: foreground while downloads run (services/download). -->
+        <service
+            android:name=".services.download.DownloadService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
         <!-- BigCar: CarAmp keyboard. The user enables it in Android settings (Languages &amp; input)
              and can then make it the system default keyboard. -->
         <service

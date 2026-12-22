@@ -75,6 +75,9 @@ interface KeyboardActions {
     fun backspace()
     fun enter()
     fun switchKeyboard()
+
+    // BigCar: the bottom-left key closes the keyboard; tapping the text box brings it back.
+    fun hide() {}
 }
 
 @Immutable
@@ -107,7 +110,7 @@ private const val REPEAT_DELAY_MS = 400L
 private const val REPEAT_INTERVAL_MS = 50L
 private const val DOUBLE_TAP_MS = 400L
 
-private enum class Fn { Shift, Backspace, ToSymbols, ToLetters, ToMoreSymbols, Space, Enter }
+private enum class Fn { Shift, Backspace, ToSymbols, ToLetters, ToMoreSymbols, Space, Enter, Hide }
 
 private sealed interface Key {
     val weight: Float
@@ -137,8 +140,10 @@ private fun charKey(char: String) = CharKey(
 
 private fun charRow(chars: String): List<Key> = chars.map { charKey(it.toString()) }
 
+// BigCar: Hide (bottom left) takes one unit from the space bar, so the row keeps its width.
 private fun bottomRow(pageKey: Fn): List<Key> = listOf(
-    FnKey(pageKey, 1.5f), charKey(","), FnKey(Fn.Space, 5f), charKey("."), FnKey(Fn.Enter, 1.5f),
+    FnKey(Fn.Hide, 1f), FnKey(pageKey, 1.5f), charKey(","), FnKey(Fn.Space, 4f), charKey("."),
+    FnKey(Fn.Enter, 1.5f),
 )
 
 // Letters carry no numbers; the number row is the first row of the "?123" page. All pages have
@@ -211,6 +216,7 @@ private class KeyHandler(val state: KeyboardState, val view: View) {
             Fn.ToMoreSymbols -> state.page = KeyboardPage.MoreSymbols
             Fn.Space -> actions.commit(" ")
             Fn.Enter -> actions.enter()
+            Fn.Hide -> actions.hide()
         }
     }
 
@@ -442,6 +448,7 @@ private fun FnContent(
             ShiftState.Locked -> icon(FaIcons.KeyCapsLock)
         }
         Fn.Backspace -> icon(FaIcons.KeyBackspace)
+        Fn.Hide -> icon(FaIcons.KeyHide)
         Fn.ToSymbols -> label("?123")
         Fn.ToLetters -> label("ABC")
         Fn.ToMoreSymbols -> label("=\\<")

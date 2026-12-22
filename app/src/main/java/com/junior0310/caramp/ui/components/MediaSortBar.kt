@@ -45,6 +45,9 @@ fun <T : Enum<T>> MediaSortBar(
     label: @Composable () -> Unit,
     onShufflePlay: (() -> Unit)? = null,
     onShowModifyLayout: (() -> Unit)? = null,
+    // BigCar: switches between grid and rows; null: this page has only the grid.
+    asRows: Boolean = false,
+    onAsRowsChange: ((Boolean) -> Unit)? = null,
 ) {
     var showDropdown by remember { mutableStateOf(false) }
     val currentTextStyle = MaterialTheme.typography.bodySmall.run {
@@ -120,9 +123,20 @@ fun <T : Enum<T>> MediaSortBar(
                     }
                 }
             }
-            onShowModifyLayout?.let {
+            // BigCar: rows have no columns to adjust.
+            onShowModifyLayout?.takeIf { !asRows }?.let {
                 IconButton(onClick = it) {
                     Icon(FaIcons.GridView, null, modifier = iconModifier)
+                }
+            }
+            // BigCar: shows the layout it switches to.
+            onAsRowsChange?.let {
+                IconButton(onClick = { it(!asRows) }) {
+                    Icon(
+                        if (asRows) FaIcons.GridView else FaIcons.ListView,
+                        null,
+                        modifier = iconModifier,
+                    )
                 }
             }
         }

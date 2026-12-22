@@ -75,6 +75,11 @@ class CarKeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegis
         override fun switchKeyboard() {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         }
+
+        // BigCar: the text box keeps its text and focus; tapping it opens the keyboard again.
+        override fun hide() {
+            requestHideSelf(0)
+        }
     }
 
     override fun onCreate() {

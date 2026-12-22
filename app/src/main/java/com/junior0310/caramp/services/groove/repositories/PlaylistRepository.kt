@@ -3,6 +3,7 @@ package com.junior0310.caramp.services.groove.repositories
 import android.net.Uri
 import com.junior0310.caramp.Core
 import com.junior0310.caramp.services.groove.Playlist
+import com.junior0310.caramp.services.youtube.NewPipeSource
 import com.junior0310.caramp.utils.ActivityUtils
 import com.junior0310.caramp.utils.FuzzySearchOption
 import com.junior0310.caramp.utils.FuzzySearcher
@@ -58,7 +59,7 @@ class PlaylistRepository(private val core: Core) {
         try {
             val context = core.applicationContext
             val playlists = core.database.playlists.entries()
-            playlists.values.map { x ->
+            playlists.values.flatMap { splitBySource(it) }.map { x ->
                 val playlist = when {
                     x.isLocal -> {
                         ActivityUtils.makePersistableReadableUri(context, x.uri!!)
@@ -88,6 +89,27 @@ class PlaylistRepository(private val core: Core) {
         emitUpdate(false)
     }
 
+    /**
+     * BigCar: lists made before each source had its own could hold online songs in a local list.
+     * Moves those songs to a list of the same name in their source; the local one goes if left empty.
+     */
+    private suspend fun splitBySource(playlist: Playlist): List<Playlist> {
+        if (playlist.isLocal || isBuiltInPlaylist(playlist)) return listOf(playlist)
+        if (core.newPipeSourceOf(playlist.id) != null) return listOf(playlist)
+        val groups = playlist.songPaths.groupBy { path ->
+            core.onlineSongIdOfPath(path)?.let { core.newPipeSourceOf(it) }
+        }
+        if (groups.keys.all { it == null }) return listOf(playlist)
+        val moved = groups.mapNotNull { (source, paths) ->
+            source?.let { playlist.copy(id = it.idPrefix + playlist.id, songPaths = paths.distinct()) }
+        }
+        moved.forEach { core.database.playlists.insert(it) }
+        val rest = groups[null]?.let { playlist.copy(songPaths = it) }
+        if (rest != null) core.database.playlists.update(rest)
+        else core.database.playlists.delete(playlist.id)
+        return listOfNotNull(rest) + moved
+    }
+
     fun reset() {
         emitUpdate(true)
         cache.clear()
@@ -109,7 +131,7 @@ class PlaylistRepository(private val core: Core) {
         val sensitive = core.settings.caseSensitiveSorting.value
         val sorted = when (by) {
             SortBy.CUSTOM -> {
-                val prefix = listOfNotNull(FAVORITE_PLAYLIST)
+                val prefix = listOf(FAVORITE_PLAYLIST).filter { it in playlistIds }
                 val others = playlistIds.toMutableList()
                 prefix.forEach { others.remove(it) }
                 prefix + others
@@ -131,14 +153,29 @@ class PlaylistRepository(private val core: Core) {
     fun getFavorites() = cache[FAVORITE_PLAYLIST]
         ?: create(FAVORITE_PLAYLIST, "Favorites", emptyList())
 
-    fun create(title: String, songIds: List<String>) = create(idGenerator.next(), title, songIds)
+    // BigCar: a list belongs to one source (null: local), kept as its id's prefix.
+    internal fun nextId(source: NewPipeSource?) = source?.idPrefix.orEmpty() + idGenerator.next()
+
+    fun create(title: String, songIds: List<String>, source: NewPipeSource? = null) =
+        create(nextId(source), title, songIds)
+
     private fun create(id: String, title: String, songIds: List<String>) = Playlist(
         id = id,
         title = title,
-        songPaths = songIds.mapNotNull { core.groove.song.get(it)?.path },
+        songPaths = pathsFor(id, songIds),
         uri = null,
         path = null,
     )
+
+    // BigCar: what list [id] stores for [songIds]: only songs of its own source, each one once.
+    // YouTube / SoundCloud songs also keep their details (NewPipeSource.keep).
+    private fun pathsFor(id: String, songIds: List<String>): List<String> {
+        val source = core.newPipeSourceOf(id)
+        return songIds.filter { core.newPipeSourceOf(it) == source }
+            .onEach { source?.keep(it) }
+            .mapNotNull { core.groove.song.get(it)?.path }
+            .distinct()
+    }
 
     fun add(playlist: Playlist) {
         cache[playlist.id] = playlist
@@ -177,7 +214,7 @@ class PlaylistRepository(private val core: Core) {
         val updated = Playlist(
             id = id,
             title = playlist.title,
-            songPaths = songIds.mapNotNull { core.groove.song.get(it)?.path },
+            songPaths = pathsFor(id, songIds),
             uri = playlist.uri,
             path = playlist.path,
         )

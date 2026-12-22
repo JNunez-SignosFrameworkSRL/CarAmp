@@ -3,9 +3,13 @@ package com.junior0310.caramp.ui.view
 import com.junior0310.caramp.ui.icons.FaIcons
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,22 +26,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.services.groove.Groove
+import com.junior0310.caramp.ui.components.DraggableSongRow
 import com.junior0310.caramp.ui.components.IconButtonPlaceholderSize
 import com.junior0310.caramp.ui.components.NewPlaylistDialog
 import com.junior0310.caramp.ui.components.SongCard
 import com.junior0310.caramp.ui.components.TopAppBarMinimalTitle
+import com.junior0310.caramp.ui.components.rememberSongRows
+import com.junior0310.caramp.ui.components.rememberSongRowsDragState
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.ui.view.nowPlaying.NothingPlayingBody
 import kotlinx.coroutines.launch
@@ -52,10 +61,16 @@ fun QueueView(context: ViewContext) {
     val coroutineScope = rememberCoroutineScope()
     val queue by context.core.radio.observatory.queue.collectAsState()
     val queueIndex by context.core.radio.observatory.queueIndex.collectAsState()
-    val selectedSongIndices = remember { mutableStateListOf<Int>() }
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = queueIndex,
     )
+    // BigCar: songs can be dragged to another place.
+    val songRows = rememberSongRows(queue)
+    val dragState = rememberSongRowsDragState(listState, songRows)
+    // BigCar: checked songs, by row, so they stay checked when the order changes.
+    var selectedKeys by remember { mutableStateOf(emptySet<String>()) }
+    val selectedRows = songRows.rows.filter { it.key in selectedKeys }
+    val allSelected = selectedRows.isNotEmpty() && selectedRows.size == songRows.rows.size
     var showSaveDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -86,38 +101,35 @@ fun QueueView(context: ViewContext) {
                     }
                 },
                 actions = {
-                    when {
-                        selectedSongIndices.isNotEmpty() -> IconButton(
-                            onClick = {
-                                context.core.radio.queue.remove(selectedSongIndices.toList())
-                                selectedSongIndices.clear()
-                            }
-                        ) {
-                            Icon(FaIcons.Delete, null)
-                        }
-
-                        else -> IconButton(
-                            onClick = {
-                                showSaveDialog = !showSaveDialog
-                            }
-                        ) {
-                            Icon(FaIcons.Save, null)
-                        }
-                    }
-
                     IconButton(
                         onClick = {
-                            context.core.radio.stop()
-                            selectedSongIndices.clear()
+                            showSaveDialog = !showSaveDialog
                         }
                     ) {
-                        Icon(FaIcons.ClearAll, null)
+                        Icon(FaIcons.Save, null)
+                    }
+
+                    // BigCar: clears the checked songs only; with all of them checked, the whole queue.
+                    IconButton(
+                        enabled = selectedRows.isNotEmpty(),
+                        onClick = {
+                            if (allSelected) {
+                                context.core.radio.stop()
+                                // Cleared on purpose: it must not come back on the next start.
+                                context.core.settings.previousSongQueue.setValue(null)
+                            } else {
+                                context.core.radio.queue.remove(selectedRows.map { it.index })
+                            }
+                            selectedKeys = emptySet()
+                        }
+                    ) {
+                        Icon(FaIcons.Delete, null)
                     }
                 }
             )
         },
         content = { contentPadding ->
-            Box(
+            Column(
                 modifier = Modifier
                     .padding(contentPadding)
                     .fillMaxSize()
@@ -125,14 +137,53 @@ fun QueueView(context: ViewContext) {
                 if (queue.isEmpty()) {
                     NothingPlayingBody(context)
                 } else {
+                    val toggleAll = {
+                        selectedKeys = when {
+                            allSelected -> emptySet()
+                            else -> songRows.rows.map { it.key }.toSet()
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = toggleAll)
+                            .padding(start = 12.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TriStateCheckbox(
+                            state = when {
+                                allSelected -> ToggleableState.On
+                                selectedRows.isNotEmpty() -> ToggleableState.Indeterminate
+                                else -> ToggleableState.Off
+                            },
+                            onClick = toggleAll,
+                            modifier = Modifier.offset((-4).dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            when {
+                                selectedRows.isEmpty() -> context.core.t.SelectAll
+                                else -> context.core.t.XSelected(selectedRows.size.toString())
+                            }
+                        )
+                    }
                     LazyColumn(state = listState) {
                         itemsIndexed(
-                            queue,
-                            key = { i, id -> "$i-$id" },
+                            songRows.rows,
+                            key = { _, row -> row.key },
                             contentType = { _, _ -> Groove.Kind.SONG },
-                        ) { i, songId ->
-                            context.core.groove.song.get(songId)?.let { song ->
-                                Box {
+                        ) { position, row ->
+                            // BigCar: its place in the real queue, also while it is being dragged.
+                            val i = row.index
+                            context.core.groove.song.get(row.songId)?.let { song ->
+                                DraggableSongRow(
+                                    dragState,
+                                    songRows,
+                                    row,
+                                    onDrop = { from, to ->
+                                        context.core.radio.queue.move(from, to)
+                                    },
+                                ) {
                                     SongCard(
                                         context,
                                         song,
@@ -140,12 +191,11 @@ fun QueueView(context: ViewContext) {
                                         highlighted = i == queueIndex,
                                         leading = {
                                             Checkbox(
-                                                checked = selectedSongIndices.contains(i),
-                                                onCheckedChange = {
-                                                    if (selectedSongIndices.contains(i)) {
-                                                        selectedSongIndices.remove(i)
-                                                    } else {
-                                                        selectedSongIndices.add(i)
+                                                checked = row.key in selectedKeys,
+                                                onCheckedChange = { checked ->
+                                                    selectedKeys = when {
+                                                        checked -> selectedKeys + row.key
+                                                        else -> selectedKeys - row.key
                                                     }
                                                 },
                                                 modifier = Modifier.offset((-4).dp)
@@ -153,7 +203,7 @@ fun QueueView(context: ViewContext) {
                                             Spacer(modifier = Modifier.width(8.dp))
                                         },
                                         thumbnailLabel = {
-                                            Text((i + 1).toString())
+                                            Text((position + 1).toString())
                                         },
                                         onClick = {
                                             context.core.radio.jumpTo(i)

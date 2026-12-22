@@ -1468,8 +1468,6 @@ name = "PendingFixesAdd"
 [[keys]]
 name = "PendingFixesEdit"
 
-[[keys]]
-name = "PendingFixesSave"
 
 [[keys]]
 name = "PendingFixesDeleteConfirm"
@@ -1485,3 +1483,115 @@ name = "PendingFixesOffline"
 
 [[keys]]
 name = "PendingFixesUnavailable"
+
+[[keys]]
+name = "PendingFixesTakePhoto"
+
+[[keys]]
+name = "PendingFixesAddImage"
+
+[[keys]]
+name = "PendingFixesPhotoFailed"
+
+[[keys]]
+name = "BrightnessSchedule"
+
+[[keys]]
+name = "BrightnessScheduleAdd"
+
+[[keys]]
+name = "BrightnessScheduleLevelX"
+parameters = ["x"]
+
+[[keys]]
+name = "BrightnessAuto"
+
+[[keys]]
+name = "Download"
+
+[[keys]]
+name = "DownloadAudioOnly"
+
+[[keys]]
+name = "DownloadVideo"
+
+[[keys]]
+name = "DownloadFolder"
+
+[[keys]]
+name = "DownloadChooseFolder"
+
+[[keys]]
+name = "DownloadChange"
+
+[[keys]]
+name = "DownloadNewFolder"
+
+[[keys]]
+name = "DownloadSaveHere"
+
+[[keys]]
+name = "DownloadsFolderName"
+
+[[keys]]
+name = "DownloadGrantHint"
+
+[[keys]]
+name = "DownloadNotInLibrary"
+
+[[keys]]
+name = "DownloadNoFolders"
+
+[[keys]]
+name = "DownloadingX"
+parameters = ["x"]
+
+[[keys]]
+name = "DownloadQueuedX"
+parameters = ["x"]
+
+[[keys]]
+name = "DownloadDoneX"
+parameters = ["x"]
+
+[[keys]]
+name = "DownloadFailedX"
+parameters = ["x"]
+
+[[keys]]
+name = "Save"
+
+[[keys]]
+name = "StartVolume"
+
+[[keys]]
+name = "StartVolumeDesc"
+
+[[keys]]
+name = "New"
+
+[[keys]]
+name = "Import"
+
+[[keys]]
+name = "AlreadyInPlaylist"
+
+[[keys]]
+name = "AddedToQueue"
+
+[[keys]]
+name = "XAddedToQueue"
+parameters = ["x"]
+
+[[keys]]
+name = "ViewQueue"
+
+[[keys]]
+name = "SelectAll"
+
+[[keys]]
+name = "XSelected"
+parameters = ["x"]
+
+[[keys]]
+name = "VolumeTapDuration"

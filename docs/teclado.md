@@ -180,3 +180,27 @@ La regla miraba "el teclado de CarAmp se usó alguna vez antes de la actualizaci
 - Teléfono: con SwiftKey elegido a propósito, actualizar CarAmp ya no muestra el aviso.
 
 Commit: d91887f.
+
+
+## 2026-12-21 — Tecla para ocultar el teclado
+
+### Pedido (lista de pendientes)
+
+Poder ocultar el teclado con una tecla abajo a la izquierda; al tocar de nuevo el cuadro de texto,
+vuelve a aparecer.
+
+### Cambio
+
+- `CarKeyboard`: nueva tecla `Fn.Hide` (ícono `KeyHide`, `keyboard-down` de FontAwesome) a la izquierda de
+  la fila inferior en las tres páginas. Toma una unidad de la barra espaciadora (5 → 4), así la fila
+  mantiene su ancho.
+- `KeyboardActions.hide()` (por defecto no hace nada, para la vista previa); `CarKeyboardService` llama
+  a `requestHideSelf(0)`. El cuadro de texto conserva el texto y el foco; Android vuelve a mostrar el
+  teclado al tocarlo.
+- `cli/icons/gen-faicons.mjs`: entrada `KeyHide` (regenerado).
+
+### Verificación
+
+Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
+
+Commit: pendiente.

@@ -106,6 +106,8 @@ enum class YouTubePage(
     // BigCar: shown as "Favorites" with a star, like local songs and radio (it was "Saved" with a
     // bookmark). The enum name stays Saved: it is the persisted last-tab value.
     Saved({ it.core.t.YouTubeFavorites }, { FaIcons.Star }),
+    // BigCar: the user's own lists of this source.
+    Lists({ it.core.t.YouTubeKindPlaylists }, { FaIcons.QueueMusic }),
 }
 
 /**
@@ -188,8 +190,10 @@ fun SourceRail(
 ) {
     val settings = context.core.settings
     val source by settings.mediaSource.flow.collectAsState()
-    val homeTabs by settings.homeTabs.flow.collectAsState()
+    val railTabs by settings.homeTabs.flow.collectAsState()
     val currentHomeTab by settings.lastHomeTab.flow.collectAsState()
+    // BigCar: a tab opened from the full tab sheet that is not on the rail shows there meanwhile.
+    val homeTabs = railTabs + currentHomeTab
     val currentYouTubeTab by settings.lastYouTubeTab.flow.collectAsState()
     val currentSoundCloudTab by settings.lastSoundCloudTab.flow.collectAsState()
     val currentRadioTab by settings.lastRadioTab.flow.collectAsState()

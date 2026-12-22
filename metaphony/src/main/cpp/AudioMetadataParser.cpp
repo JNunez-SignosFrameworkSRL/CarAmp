@@ -128,3 +128,48 @@ Java_com_junior0310_metaphony_AudioMetadataParser_readMetadata(
     return static_cast<jboolean>(true);
 }
 }
+// BigCar: writes title / artist / cover into a downloaded file (a plain path in the app's cache
+// dir), so the library shows a YouTube / SoundCloud download like any tagged song. TagLib picks the
+// format (MP4 ilst, ID3v2...); the cover goes through the generic "PICTURE" complex property.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_junior0310_metaphony_AudioMetadataParser_writeMetadata(
+        JNIEnv *env,
+        jobject,
+        jstring path,
+        jstring title,
+        jstring artist,
+        jstring mimeType,
+        jbyteArray picture) {
+    const char *cPath = env->GetStringUTFChars(path, nullptr);
+    TagLib::FileRef ref(cPath);
+    env->ReleaseStringUTFChars(path, cPath);
+    if (ref.isNull()) {
+        return static_cast<jboolean>(false);
+    }
+    auto properties = ref.properties();
+    const auto put = [&](const char *key, jstring value) {
+        if (value == nullptr) return;
+        const char *cValue = env->GetStringUTFChars(value, nullptr);
+        properties.replace(key, TagLib::StringList(TagLib::String(cValue, TagLib::String::UTF8)));
+        env->ReleaseStringUTFChars(value, cValue);
+    };
+    put("TITLE", title);
+    put("ARTIST", artist);
+    ref.setProperties(properties);
+    if (picture != nullptr && mimeType != nullptr) {
+        const auto size = env->GetArrayLength(picture);
+        TagLib::ByteVector data(static_cast<unsigned int>(size), 0);
+        env->GetByteArrayRegion(picture, 0, size, reinterpret_cast<jbyte *>(data.data()));
+        const char *cMime = env->GetStringUTFChars(mimeType, nullptr);
+        TagLib::VariantMap cover;
+        cover["data"] = data;
+        cover["mimeType"] = TagLib::String(cMime);
+        cover["pictureType"] = TagLib::String("Front Cover");
+        cover["description"] = TagLib::String("");
+        env->ReleaseStringUTFChars(mimeType, cMime);
+        TagLib::List<TagLib::VariantMap> pictures;
+        pictures.append(cover);
+        ref.setComplexProperties("PICTURE", pictures);
+    }
+    return static_cast<jboolean>(ref.save());
+}

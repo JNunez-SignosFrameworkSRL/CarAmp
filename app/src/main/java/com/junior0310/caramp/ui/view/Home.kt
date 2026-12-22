@@ -125,7 +125,8 @@ enum class HomePage(
     ),
     Playlists(
         kind = Groove.Kind.PLAYLIST,
-        label = { it.core.t.Playlists },
+        // BigCar: the short "Listas": the rail shrinks every label to fit the longest one.
+        label = { it.core.t.YouTubeKindPlaylists },
         selectedIcon = { FaIcons.QueueMusic },
         unselectedIcon = { FaIcons.QueueMusic }
     ),
@@ -164,15 +165,6 @@ fun HomeView(context: ViewContext) {
     val tabs by context.core.settings.homeTabs.flow.collectAsState()
     val labelVisibility by context.core.settings.homePageBottomBarLabelVisibility.flow.collectAsState()
     val currentTab by context.core.settings.lastHomeTab.flow.collectAsState()
-    // BigCar: if the remembered tab was turned off in the tab picker, Home kept showing it with no
-    // tab selected in the rail. Fall back to Songs (or the first tab that is on).
-    LaunchedEffect(tabs, currentTab) {
-        if (tabs.isNotEmpty() && currentTab !in tabs) {
-            val fallback = HomePage.Songs.takeIf { it in tabs }
-                ?: HomePage.entries.first { it in tabs }
-            context.core.settings.lastHomeTab.setValue(fallback)
-        }
-    }
     // BigCar: the current source decides the tabs, title, search and content (see Sources.kt).
     val source by context.core.settings.mediaSource.flow.collectAsState()
     val youtubeTab by context.core.settings.lastYouTubeTab.flow.collectAsState()

@@ -170,3 +170,56 @@ formato inválido y la app se cae al empezar la descarga.
   anterior.
 
 Commit: 0da66fd.
+
+## 2026-12-16 — Corregido: con muchas novedades el diálogo de actualización tapaba el botón
+
+### Pedido (lista de pendientes)
+
+"Cuando la lista de mejoras en la actualización es muy larga crece demasiado y se sale del área
+visible, no permitiendo tocar el botón de actualizar."
+
+### Causa y arreglo
+
+El problema estaba en `ScaffoldDialog`, el marco de todos los diálogos. Su alto máximo era el 90 % de
+`screenHeightDp`, que está en dp sin escalar, pero el contenido se dibuja dentro de
+`ProvideScaledDensity` (escala de la interfaz: ×1,2 en el auto, por el tamaño elegido por el usuario).
+Ese 90 % medido en dp escalados era más alto que la pantalla, y con `requiredHeightIn` ignoraba el
+límite de la ventana: el diálogo crecía y los botones quedaban afuera. Ahora el alto máximo se divide
+por la escala (`LocalUiScale`) y se usa `heightIn`, que además respeta el límite de la ventana. El
+contenido (las novedades) se desplaza y los botones quedan siempre visibles. Arregla cualquier diálogo
+largo, no solo el de actualización.
+
+| Archivo                           | Cambio                                         |
+| --------------------------------- | ---------------------------------------------- |
+| `ui/components/ScaffoldDialog.kt` | Alto máximo dividido por la escala; `heightIn` |
+
+Compila. Publicado en 26.1216.1315; pendiente: probarlo en el equipo.
+
+Commit: pendiente.
+
+
+## 2026-12-16 — Historial y aviso de versión a todo el ancho
+
+### Pedido
+
+En el teléfono el Historial de actualizaciones ocupaba casi todo el ancho, pero en el auto quedaba
+centrado con márgenes enormes a los lados.
+
+### Causa
+
+Android limita el ancho de un diálogo (unos 560 dp) cuando usa su ancho por defecto. En el teléfono
+eso es casi toda la pantalla; en el auto y la TV, una columna angosta.
+
+### Cambio
+
+`ScaffoldDialog` tiene un parámetro nuevo `wide`: con `DialogProperties(usePlatformDefaultWidth =
+false)` y `fillMaxWidth(WIDE_FRACTION)` (0.9 del ancho de pantalla). Lo usan
+`UpdateHistoryDialog` (`ui/components/ReleaseNotes.kt`) y el aviso de nueva versión
+(`ui/components/UpdateDialog.kt`), que también muestra listas largas de novedades. Los demás diálogos
+no cambian.
+
+### Verificación
+
+Compila (`compileReleaseKotlin`). Publicado en 26.1216.2051; falta verlo en el auto.
+
+Commit: pendiente.

@@ -156,6 +156,8 @@ dependencies {
     implementation(libs.core)
     implementation(libs.core.splashscreen)
     implementation(libs.fuzzywuzzy)
+    // BigCar: drag to reorder songs in the queue and in lists.
+    implementation(libs.reorderable)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.lifecycle.runtime)
     implementation(libs.media)

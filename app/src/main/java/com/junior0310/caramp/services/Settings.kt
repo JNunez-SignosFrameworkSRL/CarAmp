@@ -213,6 +213,8 @@ class Settings(private val core: Core) {
         PlaylistRepository.SortBy.CUSTOM,
     )
     val lastUsedPlaylistsSortReverse = BooleanEntry("last_used_playlists_sort_reverse", false)
+    // BigCar: Listas as rows (true) or as a grid of covers.
+    val playlistsAsRows = BooleanEntry("playlists_as_rows", false)
     val lastUsedPlaylistsHorizontalGridColumns = IntEntry(
         "last_used_playlists_horizontal_grid_columns",
         ResponsiveGridColumns.DEFAULT_HORIZONTAL_COLUMNS,
@@ -289,8 +291,8 @@ class Settings(private val core: Core) {
     val pauseOnHeadphonesDisconnect = BooleanEntry("pause_on_headphones_disconnect", true)
     val primaryColor = NullableStringEntry("primary_color")
     val fadePlaybackDuration = FloatEntry("fade_playback_duration", 1f)
-    // BigCar: only a few tabs on by default so the rail is not crowded (Suggested, Albums, Artists
-    // and Playlists were also on); the user can turn any of them back on in the tab picker.
+    // BigCar: only a few tabs on by default so the rail is not crowded (Suggested, Albums and
+    // Artists were also on); the user can turn any of them back on in the tab picker.
     val homeTabs = EnumSetEntry(
         "home_tabs",
         enumEntries<HomePage>(),
@@ -300,8 +302,20 @@ class Settings(private val core: Core) {
             HomePage.Folders,
             HomePage.Songs,
             HomePage.Favorites,
+            HomePage.Playlists,
         ),
     )
+    // BigCar: whether the Lists tab was already added once to a customized rail (see addListsTab).
+    private val listsTabAdded = BooleanEntry("home_tabs_lists_added", false)
+
+    /** BigCar: puts the Lists tab on a rail customized before it was a default; only once, so it can be turned off. */
+    fun addListsTab() {
+        if (listsTabAdded.value) return
+        listsTabAdded.setValue(true)
+        val tabs = homeTabs.value
+        if (HomePage.Playlists !in tabs && tabs.size < 8) homeTabs.setValue(tabs + HomePage.Playlists)
+    }
+
     // BigCar: the media source Home shows (Local library, YouTube...), picked from the rail's first
     // button. Each source remembers its own last tab: Local uses lastHomeTab, YouTube this one.
     val mediaSource = EnumEntry("media_source", enumEntries<MediaSource>(), MediaSource.Local)
@@ -453,6 +467,13 @@ class Settings(private val core: Core) {
     // BigCar: app software volume (0..1) — attenuates our own audio, works even where the
     // head-unit hardware volume (STREAM_MUSIC) doesn't respond. This is the volume-bar value.
     val appVolume = FloatEntry("app_volume", 1f)
+
+    // BigCar: start low (StartVolume): on app start or screen on after 10+ min off.
+    val startVolumeEnabled = BooleanEntry("start_volume_enabled", true)
+    val startVolume = FloatEntry("start_volume", 0.3f)
+
+    // BigCar: seconds a tap on the volume bar takes to reach the new level; 0 = at once.
+    val volumeTapDuration = FloatEntry("volume_tap_duration", 2f)
     // BigCar: bass boost strength (0..1000; 0 = off), applied via android.media.audiofx.BassBoost.
     val bassBoost = IntEntry("bass_boost", 0)
     // BigCar: crossfade between tracks — overlap + fade over N seconds (0 = off).
@@ -471,6 +492,20 @@ class Settings(private val core: Core) {
         BrightnessMode.App,
     )
     val appBrightness = FloatEntry("app_brightness", 1f)
+    // BigCar: automatic brightness by time of day (services/BrightnessSchedule.kt): on/off, the
+    // times with their level ("07:00=100,16:00=70,19:00=30"; null = that default) and the last
+    // applied occurrence (so a restart doesn't undo a manual change).
+    val brightnessSchedule = BooleanEntry("brightness_schedule", false)
+    val brightnessScheduleSlots = NullableStringEntry("brightness_schedule_slots")
+    val brightnessScheduleApplied = NullableStringEntry("brightness_schedule_applied")
+    // BigCar: downloads of YouTube / SoundCloud songs: the last folder (a SAF document uri with a
+    // persisted write grant) and the last kind chosen, preselected in the next download.
+    val downloadFolder = NullableStringEntry("download_folder")
+    val downloadKind = EnumEntry(
+        "download_kind",
+        enumEntries<com.junior0310.caramp.services.download.Downloads.Kind>(),
+        com.junior0310.caramp.services.download.Downloads.Kind.Audio,
+    )
     // BigCar: render the picture for video files (music videos) instead of album art.
     val showVideo = BooleanEntry("show_video", true)
     // BigCar: fullscreen video scaling (Fit = letterbox, Fill = crop to the screen).

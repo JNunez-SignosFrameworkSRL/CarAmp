@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BigCar: the folder in the cache where the self-updater saves the downloaded APK. -->
+<!-- BigCar: the folder in the cache where the self-updater saves the downloaded APK, and the folder
+     where photos for a pending fix wait to be uploaded (the camera app writes them there). -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <files-path name="pending_photos" path="pending-photos/" />
 </paths>

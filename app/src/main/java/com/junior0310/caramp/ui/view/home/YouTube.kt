@@ -1,8 +1,12 @@
 package com.junior0310.caramp.ui.view.home
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import com.junior0310.caramp.ui.components.MarqueeText
+import com.junior0310.caramp.ui.components.SongDropdownMenu
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
@@ -11,6 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +51,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +82,7 @@ fun YouTubeView(context: ViewContext, source: NewPipeSource, page: YouTubePage) 
         YouTubePage.Search -> YouTubeSearchView(context, source)
         YouTubePage.History -> YouTubeHistoryView(context, source)
         YouTubePage.Saved -> YouTubeSavedView(context, source)
+        YouTubePage.Lists -> PlaylistsView(context, source)
     }
 }
 
@@ -89,6 +98,8 @@ private fun YouTubeSearchView(context: ViewContext, source: NewPipeSource) {
     val state by source.searchState.collectAsState()
     val openList by source.openList.collectAsState()
     val focusManager = LocalFocusManager.current
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     // BigCar: the search runs in YouTube's own scope (leaving the tab doesn't cancel it); a new
     // search replaces a running one, so a stuck request never blocks trying again.
@@ -97,7 +108,12 @@ private fun YouTubeSearchView(context: ViewContext, source: NewPipeSource) {
         source.search(query)
     }
 
-    LaunchedEffect(Unit) { source.loadSuggestions() }
+    LaunchedEffect(Unit) {
+        source.loadSuggestions()
+        // BigCar: the search text is shared with Local and the other source; search what was typed
+        // there (automatic, as asked), or drop old results when it was cleared there.
+        source.followSharedQuery()
+    }
 
     // BigCar: an opened playlist / album covers the search; Back returns to the results.
     openList?.let { list ->
@@ -115,7 +131,9 @@ private fun YouTubeSearchView(context: ViewContext, source: NewPipeSource) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(searchFocus),
                 value = query,
                 onValueChange = { source.setQuery(it) },
                 singleLine = true,
@@ -135,7 +153,12 @@ private fun YouTubeSearchView(context: ViewContext, source: NewPipeSource) {
                     if (query.isNotEmpty()) {
                         IconButton(
                             modifier = Modifier.size(56.dp),
-                            onClick = { source.clearSearch() },
+                            // BigCar: clearing keeps the cursor in the box (and the keyboard up) to type right away.
+                            onClick = {
+                                source.clearSearch()
+                                searchFocus.requestFocus()
+                                keyboard?.show()
+                            },
                         ) {
                             Icon(FaIcons.Close, null, modifier = Modifier.size(28.dp))
                         }
@@ -326,9 +349,9 @@ private fun YouTubeVideoList(
     ) {
         itemsIndexed(songIds, key = { _, id -> id }) { index, id ->
             YouTubeResultRow(context, source, id) {
-                context.core.radio.shorty.playQueue(
+                context.core.radio.shorty.playSong(
                     songIds,
-                    Radio.PlayOptions(index = index),
+                    index,
                 )
                 context.navController.navigate(NowPlayingViewRoute) {
                     launchSingleTop = true
@@ -642,6 +665,33 @@ private fun YouTubeResultRow(context: ViewContext, source: NewPipeSource, songId
                         .padding(if (square) 4.dp else 6.dp)
                         .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
                         .padding(horizontal = if (square) 4.dp else 6.dp, vertical = 2.dp),
+                )
+            }
+            // BigCar: the song's own menu (play next, add to the queue or a list, favorite, download)
+            // sits on the cover's top corner, so it takes no width from the title.
+            var showMenu by remember { mutableStateOf(false) }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(if (square) 3.dp else 5.dp)
+                    .size(if (square) 28.dp else 34.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .clickable { showMenu = true },
+            ) {
+                Icon(
+                    FaIcons.MoreVert,
+                    null,
+                    tint = Color.White,
+                    modifier = Modifier.size(if (square) 16.dp else 20.dp),
+                )
+                SongDropdownMenu(
+                    context,
+                    song,
+                    isFavorite = false,
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
                 )
             }
         }

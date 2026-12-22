@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeightIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -23,12 +23,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.junior0310.caramp.ui.theme.LocalUiScale
 import com.junior0310.caramp.ui.theme.ProvideScaledDensity
 
 @Suppress("ConstPropertyName")
 object ScaffoldDialogDefaults {
     const val PreferredMaxHeight = 0.8f
 }
+
+// BigCar: share of the screen width a wide dialog takes.
+private const val WIDE_FRACTION = 0.9f
 
 @Composable
 fun ScaffoldDialog(
@@ -40,19 +45,33 @@ fun ScaffoldDialog(
     actions: (@Composable RowScope.() -> Unit)? = null,
     contentHeight: Float? = null,
     removeActionsVerticalPadding: Boolean = false,
+    // BigCar: use almost the whole screen width. The platform caps a dialog's width (~560 dp), so on
+    // the wide car / TV screens long text sat in a narrow centered column with big empty margins.
+    wide: Boolean = false,
     onDismissRequest: () -> Unit,
 ) {
     val configuration = LocalConfiguration.current
+    val uiScale = LocalUiScale.current.density
 
-    Dialog(onDismissRequest = onDismissRequest) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = !wide),
+    ) {
       ProvideScaledDensity {
         Surface(
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.run {
-                val maxHeight = (configuration.screenHeightDp * 0.9f).dp
+                if (wide) fillMaxWidth(WIDE_FRACTION) else this
+            }.run {
+                // BigCar: screenHeightDp is in unscaled dp, but inside ProvideScaledDensity a dp is
+                // bigger (UI scale x1.2 on the car, times the user's size setting), so 90% of the
+                // screen measured in scaled dp was taller than the screen: long dialogs (update notes)
+                // pushed their buttons off-screen. Divide by the scale, and heightIn (not required)
+                // so the window's own limit also applies; the content then scrolls.
+                val maxHeight = (configuration.screenHeightDp * 0.9f / uiScale).dp
                 when {
                     contentHeight != null -> height(maxHeight.times(contentHeight))
-                    else -> requiredHeightIn(max = maxHeight)
+                    else -> heightIn(max = maxHeight)
                 }
             },
         ) {

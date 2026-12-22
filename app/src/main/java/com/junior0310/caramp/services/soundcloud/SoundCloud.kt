@@ -87,6 +87,35 @@ class SoundCloud(core: Core) : NewPipeSource(core) {
             audioUrl = audio.content,
             expiresAt = expiryOf(audio.content),
             hls = audio.deliveryMethod == DeliveryMethod.HLS,
+            audioSuffix = audio.format?.suffix,
+        )
+    }
+
+    // BigCar: a download joins HLS segments into one file; MP3 segments join into a plain MP3,
+    // so MP3 is preferred there (playback prefers M4A).
+    override fun pickDownload(key: String, info: StreamInfo): Streams {
+        val usable = info.audioStreams.filter { it.isUrl }
+        val audio = usable
+            .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+            .maxByOrNull { it.averageBitrate }
+            ?: usable.filter { it.deliveryMethod == DeliveryMethod.HLS }
+                .sortedWith(
+                    compareBy<org.schabi.newpipe.extractor.stream.AudioStream> {
+                        when (it.format) {
+                            MediaFormat.MP3 -> 0
+                            MediaFormat.M4A -> 1
+                            else -> 2
+                        }
+                    }.thenByDescending { it.averageBitrate }
+                )
+                .firstOrNull()
+            ?: throw IllegalStateException("no downloadable audio stream for $key")
+        return Streams(
+            videoUrl = null,
+            audioUrl = audio.content,
+            expiresAt = expiryOf(audio.content),
+            hls = audio.deliveryMethod == DeliveryMethod.HLS,
+            audioSuffix = audio.format?.suffix,
         )
     }
 

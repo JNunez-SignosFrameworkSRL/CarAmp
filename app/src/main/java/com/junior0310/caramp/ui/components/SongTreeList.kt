@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.junior0310.caramp.services.groove.repositories.SongRepository
-import com.junior0310.caramp.services.radio.Radio
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.utils.SimplePath
 import com.junior0310.caramp.utils.StringListUtils
@@ -238,9 +237,9 @@ fun SongTreeListContent(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(5.dp))
                                 .clickable {
-                                    context.core.radio.shorty.playQueue(
+                                    context.core.radio.shorty.playSong(
                                         songIds,
-                                        Radio.PlayOptions(index = songIds.indexOf(song.id))
+                                        songIds.indexOf(song.id),
                                     )
                                 }
                                 .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)

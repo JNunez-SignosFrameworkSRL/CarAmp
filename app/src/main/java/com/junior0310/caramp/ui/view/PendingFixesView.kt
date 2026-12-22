@@ -1,5 +1,30 @@
 package com.junior0310.caramp.ui.view
 
+import android.content.pm.PackageManager
+import android.graphics.ImageDecoder
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,8 +83,11 @@ fun PendingFixesView(context: ViewContext) {
     val pending = context.core.pendingFixes
     val state by pending.state.collectAsState()
     var draft by rememberSaveable { mutableStateOf("") }
+    // BigCar: photos of the fix being written / edited (file names, see PendingFixes).
+    var draftPhotos by rememberSaveable { mutableStateOf(listOf<String>()) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf("") }
+    var editPhotos by remember { mutableStateOf(listOf<String>()) }
     var deleteId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -121,7 +149,14 @@ fun PendingFixesView(context: ViewContext) {
                             minLines = 3,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (draftPhotos.isNotEmpty()) {
+                            PhotoStrip(context, draftPhotos) { name ->
+                                pending.localPhoto(name)?.delete()
+                                draftPhotos = draftPhotos - name
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            PhotoButtons(context) { draftPhotos = draftPhotos + it }
                             if (state.loading) {
                                 LinearProgressIndicator(modifier = Modifier.weight(1f))
                             } else {
@@ -129,10 +164,11 @@ fun PendingFixesView(context: ViewContext) {
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Button(
-                                enabled = draft.isNotBlank(),
+                                enabled = draft.isNotBlank() || draftPhotos.isNotEmpty(),
                                 onClick = {
-                                    pending.add(draft)
+                                    pending.add(draft, draftPhotos)
                                     draft = ""
+                                    draftPhotos = emptyList()
                                 },
                             ) {
                                 Text(t.PendingFixesAdd)
@@ -164,12 +200,15 @@ fun PendingFixesView(context: ViewContext) {
                         editing = editingId == fix.id,
                         editText = editText,
                         onEditTextChange = { editText = it },
+                        editPhotos = editPhotos,
+                        onEditPhotosChange = { editPhotos = it },
                         onEdit = {
                             editingId = fix.id
                             editText = fix.text
+                            editPhotos = fix.photos
                         },
                         onSave = {
-                            pending.edit(fix.id, editText)
+                            pending.edit(fix.id, editText, editPhotos)
                             editingId = null
                         },
                         onCancel = { editingId = null },
@@ -189,6 +228,8 @@ private fun FixCard(
     editing: Boolean,
     editText: String,
     onEditTextChange: (String) -> Unit,
+    editPhotos: List<String>,
+    onEditPhotosChange: (List<String>) -> Unit,
     onEdit: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
@@ -218,17 +259,24 @@ private fun FixCard(
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (editPhotos.isNotEmpty()) {
+                    PhotoStrip(context, editPhotos) { onEditPhotosChange(editPhotos - it) }
+                }
             } else {
-                Text(fix.text, style = MaterialTheme.typography.bodyLarge)
+                if (fix.text.isNotEmpty()) Text(fix.text, style = MaterialTheme.typography.bodyLarge)
+                if (fix.photos.isNotEmpty()) PhotoStrip(context, fix.photos, onRemove = null)
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (editing) {
+                    PhotoButtons(context) { onEditPhotosChange(editPhotos + it) }
+                    Spacer(modifier = Modifier.weight(1f))
                     TextButton(onClick = onCancel) { Text(t.Cancel) }
-                    TextButton(onClick = onSave, enabled = editText.isNotBlank()) {
-                        Text(t.PendingFixesSave)
+                    TextButton(onClick = onSave, enabled = editText.isNotBlank() || editPhotos.isNotEmpty()) {
+                        Text(t.Save)
                     }
                 } else {
                     TextButton(onClick = onDelete) { Text(t.Delete) }
@@ -238,3 +286,137 @@ private fun FixCard(
         }
     }
 }
+
+/**
+ * BigCar: camera (only where there is one) and gallery buttons. The picture is shrunk to a JPEG in
+ * the pending-photos folder and its file name handed to [onAdded].
+ */
+@Composable
+private fun PhotoButtons(context: ViewContext, onAdded: (String) -> Unit) {
+    val t = context.core.t
+    val pending = context.core.pendingFixes
+    val activity = context.activity
+    val scope = rememberCoroutineScope()
+    // Where the camera app writes, kept across a possible activity restart while it is open.
+    var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val hasCamera = remember {
+        activity.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    }
+
+    fun failed() = Toast.makeText(activity, t.PendingFixesPhotoFailed, Toast.LENGTH_SHORT).show()
+
+    fun process(source: () -> ImageDecoder.Source, after: () -> Unit = {}) {
+        val target = pending.newPhotoFile()
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                pending.preparePhoto(source(), target).also { after() }
+            }
+            if (ok) onAdded(target.name) else failed()
+        }
+    }
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val raw = cameraPath?.let { File(it) }
+        cameraPath = null
+        if (taken && raw != null && raw.length() > 0) {
+            process({ ImageDecoder.createSource(raw) }) { raw.delete() }
+        } else {
+            raw?.delete()
+        }
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) process({ ImageDecoder.createSource(activity.contentResolver, uri) })
+    }
+
+    if (hasCamera) {
+        IconButton(
+            onClick = {
+                try {
+                    val raw = File(pending.photoDir, "raw-${System.currentTimeMillis()}.jpg")
+                    cameraPath = raw.path
+                    camera.launch(
+                        FileProvider.getUriForFile(activity, "${activity.packageName}.updates", raw)
+                    )
+                } catch (err: Exception) {
+                    cameraPath = null
+                    failed()
+                }
+            },
+        ) {
+            Icon(FaIcons.Camera, t.PendingFixesTakePhoto)
+        }
+    }
+    IconButton(
+        onClick = {
+            try {
+                gallery.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            } catch (err: Exception) {
+                failed()
+            }
+        },
+    ) {
+        Icon(FaIcons.Image, t.PendingFixesAddImage)
+    }
+}
+
+/** BigCar: a fix's photos as thumbnails; tap one to see it full screen. [onRemove] adds an ✕. */
+@Composable
+private fun PhotoStrip(context: ViewContext, names: List<String>, onRemove: ((String) -> Unit)?) {
+    val pending = context.core.pendingFixes
+    var open by remember { mutableStateOf<String?>(null) }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        names.forEach { name ->
+            Box {
+                AsyncImage(
+                    model = pending.localPhoto(name) ?: pending.photoUrl(name),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(PHOTO_THUMB)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.DarkGray)
+                        .clickable { open = name },
+                )
+                onRemove?.let { remove ->
+                    IconButton(
+                        onClick = { remove(name) },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(32.dp)
+                            .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                    ) {
+                        Icon(FaIcons.Close, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+    }
+    open?.let { name ->
+        Dialog(
+            onDismissRequest = { open = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { open = null },
+            ) {
+                AsyncImage(
+                    model = pending.localPhoto(name) ?: pending.photoUrl(name),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
+private val PHOTO_THUMB = 96.dp

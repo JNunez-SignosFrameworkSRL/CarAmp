@@ -62,6 +62,7 @@ import com.junior0310.caramp.ui.helpers.FadeTransition
 import com.junior0310.caramp.ui.helpers.TransitionDurations
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.ui.view.NowPlayingViewRoute
+import com.junior0310.caramp.ui.view.QueueViewRoute
 import com.junior0310.caramp.utils.runIfOrThis
 import kotlin.math.absoluteValue
 
@@ -240,6 +241,14 @@ fun NowPlayingBottomBar(context: ViewContext, insetPadding: Boolean = true) {
                             ) {
                                 Icon(FaIcons.SkipNext, null)
                             }
+                        }
+                        // BigCar: the queue, one tap away (same icon as in Now Playing).
+                        IconButton(
+                            onClick = {
+                                context.navController.navigate(QueueViewRoute) { launchSingleTop = true }
+                            }
+                        ) {
+                            Icon(FaIcons.Sort, context.core.t.Queue)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }

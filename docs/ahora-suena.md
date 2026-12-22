@@ -327,3 +327,183 @@ Ya no queda ningún `DropdownMenu` directo en la app: todo menú desplegable nue
 - Compila (`26.1215.2358`). Pendiente: verlo en el teléfono (no estaba conectado).
 
 Commit: 0da66fd.
+
+## 2026-12-16 — Brillo automático por horario
+
+### Pedido (lista de pendientes)
+
+"El nivel de brillo se gradúa manualmente; quisiera que sea automático: a las 4 de la tarde baje a
+70 %, a las 7 de la noche a 30 % y a las 7 de la mañana vuelva a 100 %."
+
+### Cómo funciona
+
+- Configuración → Reproduciendo, debajo de "Control de brillo": interruptor **Brillo automático por
+  horario**. Encendido, muestra una fila por horario ("16:00 → 70%", tocar para cambiar la hora o el
+  nivel, o borrarlo) y **Agregar horario**. Valores por defecto: 07:00 → 100 %, 16:00 → 70 %,
+  19:00 → 30 %.
+- El diálogo usa el `TimeInput` de Material 3 (24 h) y un deslizador de 5 % a 100 % en pasos de 5.
+- A cada hora el brillo se fija **una vez**, igual que la barra de brillo: modo App = nivel propio de la
+  app (`appBrightness`); modo Pantalla = brillo del sistema, solo si ya se dio el permiso
+  `WRITE_SETTINGS` (si no, no hace nada). Entre medio se puede mover a mano y queda así hasta el
+  próximo horario.
+- "Una vez" sobrevive a reinicios: se guarda la última ocurrencia aplicada (fecha + hora + nivel) en
+  `brightness_schedule_applied`, así abrir la app no deshace un ajuste manual. Encender el interruptor
+  o editar el nivel del horario vigente lo aplica en el momento.
+- **Botón "Auto"**: con el horario encendido, si el brillo no coincide con el que el horario pide
+  para esta hora (porque se movió a mano), aparece un botón **Auto** debajo del % de la barra de
+  brillo. Al tocarlo vuelve al nivel del horario vigente (por ejemplo a las 22:00 con 100 % puesto a
+  mano, vuelve a 30 %) y desaparece. En modo Pantalla sin el permiso abre la pantalla para darlo.
+  Tolera ±1 % por el redondeo 0..255 del brillo del sistema. `BrightnessSchedule.target` expone el
+  nivel vigente y `applyNow()` lo aplica aunque ya se hubiera aplicado. Cadena nueva:
+  `BrightnessAuto`.
+- El reloj se revisa cada 30 s (un `delay()` largo se detiene con el equipo dormido); si la app no
+  estaba corriendo a la hora, se aplica al abrirla. Antes del primer horario del día rige el último del
+  día anterior.
+
+### Archivos
+
+| Archivo                                      | Cambio                                                                            |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| `services/BrightnessSchedule.kt`             | Nuevo: horarios, cálculo del vigente, aplicación una vez por ocurrencia           |
+| `ui/components/BrightnessScheduleDialog.kt`  | Nuevo: interruptor, filas, "Agregar horario" y diálogo hora + nivel               |
+| `ui/components/BrightnessBar.kt`             | `writeSystemBrightness()` compartida; botón "Auto" debajo del %                   |
+| `ui/view/settings/NowPlayingSettingsView.kt` | Las filas debajo de "Control de brillo"                                           |
+| `services/Settings.kt`                       | `brightness_schedule`, `brightness_schedule_slots`, `brightness_schedule_applied` |
+| `Core.kt`                                    | `brightnessSchedule`, arranca en `onCoreReady`                                    |
+| `i18n/*.toml`, `.phrasey/schema.toml`        | `BrightnessSchedule*` y `Save` (reemplaza `PendingFixesSave`)                     |
+
+### Verificación
+
+- Compila (`:app:compileReleaseKotlin`). Pendiente: probarlo después de publicar.
+
+Publicado en 26.1216.0124. Commit: pendiente.
+
+
+## 2026-12-21 — Volumen bajo al iniciar y cambio gradual en la barra
+
+### Pedido (lista de pendientes)
+
+- Al encender la app (o el auto) la música debe empezar con un volumen bajo configurable.
+- Al tocar un punto lejano de la barra de volumen, el volumen debe cambiar de a poco, no de golpe.
+
+### Cambio
+
+- `services/StartVolume.kt` (nuevo): al iniciar la app, y cuando la pantalla se enciende tras estar
+  apagada al menos `MIN_OFF_MS` = 10 min (el equipo del auto suele dormir en vez de cerrar la app),
+  baja el volumen a `startVolume` si está más alto. Nunca lo sube; no actúa en modo control (TV).
+  Escucha `ACTION_SCREEN_ON/OFF` con un receptor registrado en código.
+- `Settings`: `startVolumeEnabled` ("start_volume_enabled", activado) y `startVolume`
+  ("start_volume", 0.3). Mosaicos en Configuración → Reproductor (`PlayerSettingsView`), con el nivel
+  en pasos de 5%. Textos `StartVolume` y `StartVolumeDesc` en los 9 idiomas.
+- `VolumeBar`: un toque desliza el volumen hasta el punto en `VOLUME_RAMP_MS` = 500 ms
+  (`Animatable`); arrastrar sigue siendo inmediato y corta un deslizamiento en curso. En modo control
+  (TV) el toque sigue siendo inmediato, para no mandar un comando por paso.
+
+### Verificación
+
+Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
+
+Commit: pendiente.
+
+## 2026-12-21 — "Añadir a la cola" va antes de lo que sigue solo
+
+### Pedido
+
+Al tocar una canción se cargan también las que le siguen en la lista (por ejemplo 20). "Añadir a la
+cola" ponía la canción en el lugar 21; debe ser la 2, y las otras correrse.
+
+### Cambio
+
+- `RadioQueue.enqueue`: inserta después de la actual y de las ya agregadas por el usuario
+  (`queuedStart` / `queuedEnd`), en el orden en que se agregaron. La usan todos los "Añadir a la cola".
+- "Reproducir a continuación" sigue yendo justo después de la actual, antes de las agregadas.
+- Mezclar no toca las agregadas: siguen siendo las próximas. Se recuerdan al reiniciar la app
+  (sexto campo de `previous_song_queue`).
+- Tocar una canción (`RadioShorty.playSong`) la pone justo después de la actual y la reproduce ya; el
+  resto de la cola queda igual. Si ya estaba en la cola, se mueve en vez de repetirse. Con la cola vacía
+  carga también la lista donde se tocó. Los ▶ de lista, álbum o carpeta y "Mezclar" siguen reemplazando
+  la cola, y las emisoras de radio no se mezclan con canciones.
+- Corregido en `remove(indices)`: restaba un desplazamiento de más y, al quitar varias canciones ya
+  reproducidas, quitaba otras. Con mezcla activa, quitar una canción quitaba otra del orden original.
+
+### Verificación
+
+Compila. Publicado en 26.1221.2223.
+
+Commit: pendiente.
+
+## 2026-12-21 — Reordenar canciones arrastrando (cola y listas)
+
+- Mantener presionada una canción (vibra) y arrastrarla. Cerca del borde la lista se desplaza sola.
+- `ui/components/SongRows.kt` (nuevo): `SongRows` lleva el orden en pantalla mientras se arrastra y
+  `DraggableSongRow` envuelve cada fila. Usa la biblioteca `sh.calvin.reorderable` 2.4.3 (Apache 2.0).
+- Cola: `RadioQueue.move` mueve la canción sin cortar la que suena. Si se suelta entre las agregadas por
+  el usuario, o justo después de la actual, cuenta como agregada.
+- Listas: `SongList(onReorder)` guarda el orden nuevo; solo con el orden "Personalizado" y en listas
+  propias (no en archivos m3u importados).
+
+### Verificación
+
+Compila. Publicado en 26.1221.2223.
+
+Commit: pendiente.
+
+## 2026-12-21 — La cola se conserva al reiniciar la app
+
+Las canciones de YouTube / SoundCloud de la cola que no estaban en Historial, Favoritos, listas o
+sugerencias se perdían al reiniciar, porque sus datos no se guardaban.
+
+- `NewPipeSource.keepQueue` guarda los datos de la cola en `<fuente>_queue.json`; `Stations.keepQueue` hace lo mismo con
+  las emisoras (`radio_queue.json`).
+- `Radio.saveQueueSoon` guarda la cola 1 s después de cada cambio (antes solo al pasar a segundo plano).
+- El botón de vaciar en Cola también borra la copia guardada.
+
+Commit: pendiente.
+
+## 2026-12-21 — Botón Cola en el mini reproductor y aviso al agregar
+
+- `NowPlayingBottomBar`: botón a la derecha (mismo icono que en Reproduciendo) que abre la cola.
+- `ui/components/QueueAddedMessage.kt` (nuevo, montado en `Base.kt`): aviso "Añadida a la cola" con
+  "Ver cola", arriba para no tapar el mini reproductor ni la barra. Lo dispara `RadioQueue.enqueued`,
+  así que sale desde cualquier página. Textos `AddedToQueue`, `XAddedToQueue` y `ViewQueue`.
+
+### Verificación
+
+Compila. Publicado en 26.1221.2223.
+
+Commit: pendiente.
+
+## 2026-12-21 — Cola: limpiar solo las canciones marcadas
+
+Antes, al marcar canciones aparecía un botón de borrar en lugar de guardar, y el de limpiar vaciaba todo.
+
+- `ui/view/Queue.kt`: fila "Seleccionar todas" arriba (muestra cuántas hay marcadas). El botón de borrar (papelera)
+  quita solo las marcadas; con todas marcadas vacía la cola, y sin ninguna está deshabilitado. Guardar
+  queda siempre visible. La selección va por fila (`SongRow.key`), no por posición.
+- `RadioQueue.remove`: si se quita la canción actual sigue la siguiente; si no hay siguiente, queda en
+  pausa en la última. En pausa ya no empieza a sonar. Textos `SelectAll` y `XSelected`.
+
+Commit: pendiente.
+
+## 2026-12-21 — Tiempo configurable del cambio de volumen al tocar
+
+Los 500 ms fijos de `VOLUME_RAMP_MS` eran muy rápidos. Ahora los da `Settings.volumeTapDuration`
+(`volume_tap_duration`, 2 s de fábrica), a ritmo parejo (`LinearEasing`). Se cambia en Configuración →
+Reproductor, de 0 (al instante) a 5 s en pasos de 0,5. Arrastrar sigue siendo inmediato. Texto
+`VolumeTapDuration`.
+
+Commit: pendiente.
+
+## 2026-12-21 — Cierre al abrir la app (servicio de la notificación)
+
+Al abrir la 26.1221.2217 la app se cerró con `NullPointerException` en
+`RadioNotificationManager.onServiceStart` (`service!!`): la referencia al servicio ya no estaba. Causa:
+Android abrió la app dos veces en 65 ms y la rehízo (dos `Core`); el primero, ya descartado, igual restauró la
+cola y los dos compitieron por el servicio.
+
+- `Core.cleared`: un `Core` descartado ya no restaura la cola, ni reproduce, ni notifica.
+- `RadioNotificationService.onStartCommand` llama él mismo a `startForeground` con la última
+  notificación, antes de publicarse en `instance`.
+- `RadioNotificationManager`: `requested` hace que solo atienda los inicios que pidió.
+
+Commit: pendiente.

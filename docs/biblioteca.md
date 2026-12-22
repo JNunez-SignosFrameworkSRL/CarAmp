@@ -107,3 +107,62 @@ títulos ganan ancho. Biblioteca y radio no revisadas en pantalla. A ×0.5 la et
 tapa buena parte de la miniatura de YouTube.
 
 Commit: d91887f.
+
+## 2026-12-16 — Árbol: el ▶ de una carpeta abre Reproduciendo
+
+### Pedido (lista de pendientes)
+
+"En la música local, en modo árbol, al tocar reproducir (el ícono a la derecha) de la carpeta completa
+debería pasar a Reproduciendo de inmediato."
+
+### Cambio
+
+El ▶ de cada carpeta en la vista Árbol (`ui/view/home/Tree.kt`, `FolderRow`) reproducía todo lo de la
+carpeta pero se quedaba en la lista. Ahora, si la carpeta tiene canciones, después de armar la cola
+navega a `NowPlayingViewRoute` (con `launchSingleTop`), igual que al tocar un resultado de YouTube.
+
+Compila. Publicado en 26.1216.1315; pendiente: probarlo en el equipo.
+
+Commit: pendiente.
+
+
+## 2026-12-21 — Pestaña Listas en Música local, YouTube y SoundCloud
+
+### Pedido
+
+Las listas propias (que ahora guardan canciones en línea) no se encontraban desde la pantalla principal.
+
+### Cambio
+
+- `homeTabs` incluye `Playlists` de fábrica. En equipos donde el usuario ya había cambiado las pestañas,
+  `Settings.addListsTab()` (desde `Core.onCoreReady`) la agrega una sola vez
+  (`home_tabs_lists_added`), si hay menos de 8; si después la quita, no vuelve.
+- `YouTubePage.Lists` (`ui/view/Sources.kt`): pestaña nueva en YouTube y SoundCloud; usa la misma
+  `PlaylistsView` que Música local, con las listas de esa fuente.
+- **Cada fuente tiene sus listas.** La fuente es el prefijo del id de la lista (`yt:`, `sc:`; sin prefijo,
+  local), así `Core.newPipeSourceOf(playlist.id)` la dice sin cambiar la base de datos. "Añadir a lista"
+  y la búsqueda local muestran solo las que corresponden.
+- `PlaylistRepository.splitBySource` (al cargar): las canciones en línea que quedaron en una lista local
+  pasan a una lista del mismo nombre en su fuente. Guardar una cola mezclada crea una lista por fuente.
+- **Sin repetidas:** `pathsFor` guarda cada canción una vez, y `getSongIds` oculta las ya repetidas.
+- "Añadir canciones" en una lista de YouTube / SoundCloud ofrece los Favoritos y el Historial de esa fuente.
+- Botones de la página: "Nueva" / "Importar" (claves `New`, `Import`).
+- **"Añadir a lista"** marca con ✓ "Ya está en la lista" (`AlreadyInPlaylist`), atenuadas y sin toque, las
+  que ya tienen todas las canciones elegidas. Si faltan algunas, agrega solo esas.
+- **Cuadrícula o filas:** botón en la barra de orden (`Settings.playlistsAsRows`, cuadrícula de fábrica).
+  `PlaylistRow`: portada, nombre y cantidad de canciones en dos líneas, ▶ a la derecha; mantener
+  presionado abre el menú.
+- La etiqueta es "Listas" (`YouTubeKindPlaylists`) y no "Listas de reproducción": la barra achica todas
+  las etiquetas hasta que entre la más larga.
+
+### Corregido: hoja con todas las pestañas
+
+Al elegir una pestaña que no está en la barra volvía a Canciones (`LaunchedEffect` de `HomeView`). Ahora
+se abre y aparece en la barra mientras está activa. El paso a Canciones al quitar la pestaña abierta se
+hace en `HomePageSettingsView`.
+
+### Verificación
+
+Publicado en 26.1221.2223.
+
+Commit: pendiente.

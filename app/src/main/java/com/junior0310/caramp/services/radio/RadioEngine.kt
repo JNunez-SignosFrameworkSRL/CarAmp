@@ -17,6 +17,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -52,6 +53,9 @@ interface RadioEngine {
     val isPlaying: Boolean
     val currentPosition: Int
     val duration: Int
+
+    /** BigCar: how far a streamed song is buffered (ms), or -1 when it does not apply (local, live). */
+    val bufferedPosition: Int get() = -1
     val videoWidth: Int
     val videoHeight: Int
 
@@ -167,6 +171,10 @@ class NewPipeEngine(
     @Volatile
     private var position = 0
 
+    // BigCar: the player's buffered position (ms), cached like [position]; shown on the seek bar.
+    @Volatile
+    private var buffered = -1
+
     @Volatile
     private var durationMs = fallbackDurationMs.toInt()
 
@@ -216,6 +224,7 @@ class NewPipeEngine(
     // Same meaning as MediaPlayer.isPlaying: started and not paused, even while buffering.
     override val isPlaying get() = wantsPlay && !ended
     override val currentPosition get() = position
+    override val bufferedPosition get() = buffered
     override val duration get() = durationMs
     override val videoWidth get() = width
     override val videoHeight get() = height
@@ -255,11 +264,14 @@ class NewPipeEngine(
         override fun onPlayerError(error: PlaybackException) {
             Logger.error(TAG, "playback failed for $videoId (${error.errorCodeName})", error)
             // The stream URL may have expired or been rejected; resolve it again next time.
-            source.invalidate(videoId)
-            if (preparedFired && isNetworkError(error) && recoveries < MAX_RECOVERIES) {
+            // BigCar: a refused link (403) usually means the whole session went stale (only an app
+            // restart used to fix it): reset it, and retry even a song that never started.
+            val refused = isRefused(error)
+            if (refused) source.resetSession() else source.invalidate(videoId)
+            if ((preparedFired || refused) && isNetworkError(error) && recoveries < MAX_RECOVERIES) {
                 recoveries++
                 Logger.warn(TAG, "recovering $videoId at ${position} ms (attempt $recoveries)")
-                load(resumeAtMs = position.toLong())
+                load(resumeAtMs = if (preparedFired) position.toLong() else null)
                 return
             }
             onError?.invoke(ERROR_WHAT, error.errorCode)
@@ -270,8 +282,9 @@ class NewPipeEngine(
         onMain {
             val player = ExoPlayer.Builder(core.applicationContext)
                 .setLooper(Looper.getMainLooper())
-                // BigCar: keep up to 2 minutes buffered so short signal drops (tunnels, dead
-                // zones) do not stall playback in the car.
+                // BigCar: buffer far ahead (15 min: in practice the whole song for audio) so signal
+                // drops (tunnels, dead zones) do not stall playback in the car. The byte cap keeps a
+                // 1080p video from using too much memory (it then buffers a few minutes).
                 .setLoadControl(
                     DefaultLoadControl.Builder()
                         .setBufferDurationsMs(
@@ -280,6 +293,8 @@ class NewPipeEngine(
                             DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
                             DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
                         )
+                        .setTargetBufferBytes(TARGET_BUFFER_BYTES)
+                        .setPrioritizeTimeOverSizeThresholds(false)
                         .build()
                 )
                 .build()
@@ -320,6 +335,7 @@ class NewPipeEngine(
     private fun refresh() {
         val player = exo ?: return
         position = player.currentPosition.toInt().coerceAtLeast(0)
+        buffered = player.bufferedPosition.toInt().coerceAtLeast(0)
         val d = player.duration
         if (d != C.TIME_UNSET && d > 0) durationMs = d.toInt()
     }
@@ -333,6 +349,28 @@ class NewPipeEngine(
     }
 
     override fun prepareAsync() = load(resumeAtMs = null)
+
+    /**
+     * BigCar: the same stream as [refused] (one of [streams]) with a newly resolved link, or null
+     * when the new resolve picked another format (the byte offsets would not match). Blocking.
+     */
+    private fun freshLink(streams: NewPipeSource.Streams, refused: Uri): Uri? {
+        val wasVideo = refused.toString() == streams.videoUrl
+        if (!wasVideo && refused.toString() != streams.audioUrl) return null
+        source.resetSession()
+        val fresh = source.resolve(videoId)
+        val link = Uri.parse((if (wasVideo) fresh.videoUrl else fresh.audioUrl) ?: return null)
+        val same = listOf("itag", "clen").all { link.getQueryParameter(it) == refused.getQueryParameter(it) }
+        if (!same) {
+            Logger.warn(TAG, "fresh link for $videoId is another format; not swapped")
+            return null
+        }
+        return link
+    }
+
+    private fun isRefused(error: PlaybackException): Boolean =
+        generateSequence<Throwable>(error) { it.cause }.take(8)
+            .any { it is HttpDataSource.InvalidResponseCodeException && it.responseCode == 403 }
 
     private fun isNetworkError(error: PlaybackException) =
         error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED until
@@ -356,8 +394,13 @@ class NewPipeEngine(
                     .setAllowCrossProtocolRedirects(true)
                     .setConnectTimeoutMs(15_000)
                     .setReadTimeoutMs(30_000)
-                // BigCar: fetch in 1 MB ranges; one long download is throttled by YouTube.
-                val factory = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(dataSource))
+                // BigCar: fetch in 1 MB ranges; one long download is throttled by YouTube. A range
+                // refused mid-song (new IP after the connection came back) gets a fresh link of the
+                // same stream, so buffering resumes instead of waiting for the buffer to run out.
+                val refresher = ChunkedDataSource.LinkRefresher { refused -> freshLink(streams, refused) }
+                val factory = ProgressiveMediaSource.Factory(
+                    ChunkedDataSource.Factory(dataSource, refresher = refresher)
+                )
                 // BigCar: SoundCloud mostly serves HLS playlists (no ranges to chunk).
                 val audio = if (streams.hls) {
                     HlsMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(streams.audioUrl))
@@ -443,8 +486,9 @@ class NewPipeEngine(
     companion object {
         private const val TAG = "NewPipeEngine"
         private const val POLL_MS = 100L
-        private const val MIN_BUFFER_MS = 60_000
-        private const val MAX_BUFFER_MS = 120_000
+        private const val MIN_BUFFER_MS = 900_000
+        private const val MAX_BUFFER_MS = 900_000
+        private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
         private const val ERROR_WHAT = 1
         private const val ERROR_RESOLVE = -1
         private const val MAX_RECOVERIES = 2

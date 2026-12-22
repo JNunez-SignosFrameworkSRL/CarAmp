@@ -1,5 +1,8 @@
 package com.junior0310.caramp.services.radio
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import androidx.lifecycle.viewModelScope
 import com.junior0310.caramp.Core
 import com.junior0310.caramp.services.remote.RemoteCommand
 import com.junior0310.caramp.services.remote.remoteItemOf
@@ -108,6 +111,7 @@ class Radio(private val core: Core) : Core.Hooks {
     )
 
     fun play(options: PlayOptions) {
+        if (core.cleared) return
         if (casting) {
             castPlay(options)
             return
@@ -727,7 +731,7 @@ class Radio(private val core: Core) : Core.Hooks {
     }
 
     private fun restorePreviousQueue() {
-        if (!queue.isEmpty()) {
+        if (core.cleared || !queue.isEmpty()) {
             return
         }
         core.settings.previousSongQueue.value?.let { previous ->
@@ -747,6 +751,7 @@ class Radio(private val core: Core) : Core.Hooks {
                     if (i < currentSongIndex) currentSongIndex--
                 }
             }
+            Logger.warn("Radio", "restoring queue: ${originalQueue.size} of ${previous.originalQueue.size} songs known (first: ${previous.originalQueue.firstOrNull()})")
             if (originalQueue.isEmpty() || hasPlayer) {
                 return@let
             }
@@ -761,6 +766,8 @@ class Radio(private val core: Core) : Core.Hooks {
                     originalQueue = originalQueue,
                     currentQueue = currentQueue,
                     shuffled = previous.shuffled,
+                    // BigCar: unknown when some songs are gone from the queue.
+                    queued = previous.queued.takeIf { currentQueue.size == previous.currentQueue.size } ?: 0,
                 )
             )
         }
@@ -771,6 +778,19 @@ class Radio(private val core: Core) : Core.Hooks {
             return
         }
         prepareNextPlayer()
+        saveQueueSoon()
+    }
+
+    // BigCar: the queue is also saved when it changes, not only when the app goes to the background:
+    // songs change while the screen is off, and the car can cut the power at any time.
+    private var saveQueueJob: Job? = null
+
+    private fun saveQueueSoon() {
+        saveQueueJob?.cancel()
+        saveQueueJob = core.viewModelScope.launch {
+            delay(SAVE_QUEUE_DELAY_MS)
+            saveCurrentQueue()
+        }
     }
 
     override fun onCoreReady() {
@@ -794,6 +814,10 @@ class Radio(private val core: Core) : Core.Hooks {
         if (queue.isEmpty()) {
             return
         }
+        val songIds = queue.originalQueue.toList()
+        core.youtube.keepQueue(songIds)
+        core.soundcloud.keepQueue(songIds)
+        core.stations.keepQueue(songIds)
         core.settings.previousSongQueue.setValue(
             RadioQueue.Serialized.create(
                 queue = queue,
@@ -802,3 +826,5 @@ class Radio(private val core: Core) : Core.Hooks {
         )
     }
 }
+
+private const val SAVE_QUEUE_DELAY_MS = 1000L

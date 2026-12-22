@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.junior0310.caramp.ui.components.BrightnessMode
+import com.junior0310.caramp.ui.components.BrightnessScheduleTiles
 import com.junior0310.caramp.ui.components.IconButtonPlaceholder
 import com.junior0310.caramp.ui.components.TopAppBarMinimalTitle
 import com.junior0310.caramp.ui.components.settings.ConsiderContributingTile
@@ -220,6 +221,9 @@ fun NowPlayingSettingsView(context: ViewContext) {
                             context.core.settings.brightnessMode.setValue(value)
                         }
                     )
+                    HorizontalDivider()
+                    // BigCar: automatic brightness by time of day (e.g. 16:00 -> 70%, 19:00 -> 30%).
+                    BrightnessScheduleTiles(context)
                     HorizontalDivider()
                     SettingsSwitchTile(
                         icon = {

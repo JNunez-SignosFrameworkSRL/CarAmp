@@ -390,6 +390,7 @@ fun NowPlayingSeekBar(context: ViewContext) {
         Box(modifier = Modifier.weight(1f)) {
             NowPlayingSeekBar(
                 ratio = playbackPosition.ratio,
+                bufferedRatio = playbackPosition.bufferedRatio,
                 onSeekStart = {
                     seekRatio = 0f
                 },
@@ -415,6 +416,7 @@ fun NowPlayingSeekBar(context: ViewContext) {
 @Composable
 private fun NowPlayingSeekBar(
     ratio: Float,
+    bufferedRatio: Float?,
     onSeekStart: () -> Unit,
     onSeek: (Float) -> Unit,
     onSeekEnd: (Float) -> Unit,
@@ -487,6 +489,18 @@ private fun NowPlayingSeekBar(
                     RoundedCornerShape(thumbSizeHalf)
                 )
         ) {
+            // BigCar: what a YouTube / SoundCloud song has buffered ahead, dimmed under the played part.
+            bufferedRatio?.let {
+                Box(
+                    modifier = Modifier
+                        .height(trackHeight)
+                        .fillMaxWidth(it)
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = BUFFERED_ALPHA),
+                            RoundedCornerShape(thumbSizeHalf)
+                        )
+                )
+            }
             Box(
                 modifier = Modifier
                     .height(trackHeight)
@@ -512,6 +526,8 @@ private fun NowPlayingSeekBar(
         }
     }
 }
+
+private const val BUFFERED_ALPHA = 0.35f
 
 @Composable
 private fun NowPlayingPlaybackPositionText(

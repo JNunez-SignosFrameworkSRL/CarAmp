@@ -14,9 +14,15 @@ typealias RadioPlayerOnFinishListener = () -> Unit
 typealias RadioPlayerOnErrorListener = (Int, Int) -> Unit
 
 class RadioPlayer(val core: Core, val id: String, val uri: Uri) {
-    data class PlaybackPosition(val played: Long, val total: Long) {
+    // BigCar: [buffered] = how far a streamed song is buffered (ms), -1 when it does not apply.
+    data class PlaybackPosition(val played: Long, val total: Long, val buffered: Long = -1L) {
         val ratio: Float
             get() = (played.toFloat() / total).takeIf { it.isFinite() } ?: 0f
+
+        /** The buffered part as a ratio of the length, or null when there is none to show. */
+        val bufferedRatio: Float?
+            get() = if (buffered < 0 || total <= 0) null
+            else (buffered.toFloat() / total).coerceIn(0f, 1f)
 
         companion object {
             val zero = PlaybackPosition(0L, 0L)
@@ -80,6 +86,7 @@ class RadioPlayer(val core: Core, val id: String, val uri: Uri) {
                 PlaybackPosition(
                     played = it.currentPosition.toLong(),
                     total = it.duration.toLong(),
+                    buffered = it.bufferedPosition.toLong(),
                 )
             } catch (_: IllegalStateException) {
                 null

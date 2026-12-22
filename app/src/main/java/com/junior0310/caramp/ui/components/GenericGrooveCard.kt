@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -41,17 +42,25 @@ fun GenericGrooveCard(
     title: @Composable () -> Unit,
     subtitle: (@Composable () -> Unit)? = null,
     options: (@Composable (expanded: Boolean, onDismissRequest: () -> Unit) -> Unit)?,
+    // BigCar: false dims the card and ignores taps; its options still work.
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val contentAlpha = if (enabled) 1f else 0.5f
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        enabled = enabled,
+        colors = CardDefaults.cardColors(
+            containerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
         onClick = onClick
     ) {
         Box(modifier = Modifier.padding(12.dp, 12.dp, 4.dp, 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 image?.let {
-                    Box {
+                    Box(modifier = Modifier.alpha(contentAlpha)) {
                         AsyncImage(
                             it,
                             null,
@@ -84,7 +93,7 @@ fun GenericGrooveCard(
                     }
                     Spacer(modifier = Modifier.width(15.dp))
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).alpha(contentAlpha)) {
                     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                         title()
                     }

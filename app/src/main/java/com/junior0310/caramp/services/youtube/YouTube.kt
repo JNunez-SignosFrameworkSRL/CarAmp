@@ -3,9 +3,12 @@ package com.junior0310.caramp.services.youtube
 import android.net.Uri
 import com.junior0310.caramp.Core
 import com.junior0310.caramp.services.groove.Song
+import com.junior0310.caramp.utils.Logger
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -33,6 +36,21 @@ class YouTube(core: Core) : NewPipeSource(core) {
     init {
         loadStored()
     }
+
+    // BigCar: also drop the extractor's cached JavaScript player (signature / throttling functions)
+    // and client version; stale ones make YouTube answer 403 to every link until a restart.
+    override fun resetSession() {
+        super.resetSession()
+        val now = System.currentTimeMillis()
+        if (now - lastReset < MIN_RESET_GAP_MS) return
+        lastReset = now
+        Logger.warn(TAG, "resetting the YouTube session after a refused link")
+        YoutubeJavaScriptPlayerManager.clearAllCaches()
+        YoutubeParsingHelper.resetClientVersion()
+    }
+
+    @Volatile
+    private var lastReset = 0L
 
     override fun filterOf(kind: SearchKind) = when (kind) {
         SearchKind.Videos -> YoutubeSearchQueryHandlerFactory.VIDEOS
@@ -70,6 +88,7 @@ class YouTube(core: Core) : NewPipeSource(core) {
             videoUrl = video?.content,
             audioUrl = audio.content,
             expiresAt = expiryOf(audio.content),
+            audioSuffix = audio.format?.suffix,
         )
     }
 
@@ -86,6 +105,7 @@ class YouTube(core: Core) : NewPipeSource(core) {
         const val SCHEME = "caramp-yt"
         const val ID_PREFIX = "yt:"
         private const val MAX_VIDEO_HEIGHT = 1080
+        private const val MIN_RESET_GAP_MS = 20_000L
 
         fun isYouTube(uri: Uri) = uri.scheme == SCHEME
         fun isYouTube(song: Song) = song.id.startsWith(ID_PREFIX)

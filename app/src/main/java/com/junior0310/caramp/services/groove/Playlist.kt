@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.junior0310.caramp.Core
+import com.junior0310.caramp.services.youtube.NewPipeSource
 import com.junior0310.caramp.ui.helpers.Assets
 import com.junior0310.caramp.utils.DocumentFileX
 import com.junior0310.caramp.utils.SimplePath
@@ -33,6 +34,9 @@ data class Playlist(
     fun getSongIds(core: Core): List<String> {
         val parentPath = path?.let { SimplePath(it) }?.parent
         val primaryPath = SimplePath(PRIMARY_STORAGE)
+        // BigCar: each list belongs to one source, told by its id's prefix ("yt:", "sc:", none: local).
+        val online = core.newPipeSourceOf(id)
+        if (online != null) return songPaths.mapNotNull { online.songIdOfPath(it) }.distinct()
         return songPaths.mapNotNull { x ->
             core.groove.song.pathCache[x]
                 ?: x.takeIf { x[0] == '/' }?.let {
@@ -40,7 +44,7 @@ data class Playlist(
                 }
                 ?: parentPath?.let { core.groove.song.pathCache[it.join(x).pathString] }
                 ?: core.groove.song.pathCache[primaryPath.join(x).pathString]
-        }
+        }.distinct() // BigCar: a song is listed once, also in lists saved with repeats.
     }
 
     fun getSortedSongIds(core: Core) = core.groove.song.sort(
@@ -60,7 +64,7 @@ data class Playlist(
     companion object {
         private const val PRIMARY_STORAGE = "primary:"
 
-        fun parse(core: Core, playlistId: String?, uri: Uri): Playlist {
+        fun parse(core: Core, playlistId: String?, uri: Uri, source: NewPipeSource? = null): Playlist {
             val file = DocumentFileX.fromSingleUri(core.applicationContext, uri)!!
             val content = core.applicationContext.contentResolver.openInputStream(uri)
                 ?.use { String(it.readBytes()) } ?: ""
@@ -68,7 +72,7 @@ data class Playlist(
                 .map { it.trim() }
                 .filter { it.isNotEmpty() && it[0] != '#' }
                 .toList()
-            val id = playlistId ?: core.groove.playlist.idGenerator.next()
+            val id = playlistId ?: core.groove.playlist.nextId(source)
             val path = DocumentFileX.getParentPathOfSingleUri(file.uri) ?: file.name
             return Playlist(
                 id = id,

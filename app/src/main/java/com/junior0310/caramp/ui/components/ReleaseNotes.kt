@@ -67,6 +67,7 @@ fun UpdateHistoryDialog(context: ViewContext, onDismissRequest: () -> Unit) {
 
     ScaffoldDialog(
         onDismissRequest = onDismissRequest,
+        wide = true, // BigCar: long notes use the car / TV screen width
         title = { Text(t.UpdateHistory) },
         content = {
             Column(

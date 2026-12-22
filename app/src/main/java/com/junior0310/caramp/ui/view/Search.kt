@@ -1,5 +1,6 @@
 package com.junior0310.caramp.ui.view
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.junior0310.caramp.ui.icons.FaIcons
 
 import androidx.compose.foundation.horizontalScroll
@@ -84,7 +85,8 @@ data class SearchViewRoute(val initialChip: String?)
 @Composable
 fun SearchView(context: ViewContext, route: SearchViewRoute) {
     val coroutineScope = rememberCoroutineScope()
-    var terms by rememberSaveable { mutableStateOf("") }
+    // BigCar: starts with the music search text shared with YouTube and SoundCloud (Core.musicQuery).
+    var terms by rememberSaveable { mutableStateOf(context.core.musicQuery.value) }
     var isSearching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<SearchResult?>(null) }
     val initialChip = remember {
@@ -99,6 +101,7 @@ fun SearchView(context: ViewContext, route: SearchViewRoute) {
     var currentTermsRoutine: Job? = null
     fun setTerms(nTerms: String) {
         terms = nTerms
+        context.core.musicQuery.value = nTerms
         isSearching = true
         currentTermsRoutine?.cancel()
         currentTermsRoutine = coroutineScope.launch {
@@ -150,7 +153,12 @@ fun SearchView(context: ViewContext, route: SearchViewRoute) {
                     if (isChipSelected(Groove.Kind.PLAYLIST)) {
                         playlistIds.addAll(
                             context.core.groove.playlist
-                                .search(context.core.groove.playlist.ids(), terms)
+                                .search(
+                                    // BigCar: local lists only.
+                                    context.core.groove.playlist.ids()
+                                        .filter { context.core.newPipeSourceOf(it) == null },
+                                    terms,
+                                )
                                 .map { it.entity }
                         )
                     }
@@ -171,7 +179,8 @@ fun SearchView(context: ViewContext, route: SearchViewRoute) {
 
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val textFieldFocusRequester = FocusRequester()
+    val textFieldFocusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val chipsScrollState = rememberScrollState()
     var initialScroll = remember { false }
 
@@ -217,8 +226,13 @@ fun SearchView(context: ViewContext, route: SearchViewRoute) {
                     },
                     trailingIcon = {
                         if (terms.isNotEmpty()) {
+                            // BigCar: clearing keeps the cursor in the box (and the keyboard up) to type right away.
                             IconButton(
-                                onClick = { setTerms("") }
+                                onClick = {
+                                    setTerms("")
+                                    textFieldFocusRequester.requestFocus()
+                                    keyboard?.show()
+                                }
                             ) {
                                 Icon(FaIcons.Close, null)
                             }
@@ -341,7 +355,7 @@ fun SearchView(context: ViewContext, route: SearchViewRoute) {
                                         songIds.forEach { songId ->
                                             context.core.groove.song.get(songId)?.let { song ->
                                                 SongCard(context, song) {
-                                                    context.core.radio.shorty.playQueue(song.id)
+                                                    context.core.radio.shorty.playSong(listOf(song.id), 0)
                                                 }
                                             }
                                         }

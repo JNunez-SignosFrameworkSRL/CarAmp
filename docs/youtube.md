@@ -364,3 +364,275 @@ guardan en disco las primeras `MAX_SUGGESTIONS`. Vale también para SoundCloud (
 pendiente que el usuario confirme que al desplazar las sugerencias siguen apareciendo videos.
 
 Commit: 0da66fd.
+
+## 2026-12-16 — Al limpiar la búsqueda, el cursor queda en el cuadro
+
+### Pedido (lista de pendientes)
+
+"En el buscador de YouTube, si ya tenía algo escrito y le doy a la X para limpiar, el foco debería
+quedar en el cuadro de texto para escribir sin tener que tocarlo de nuevo."
+
+### Cambio
+
+Después de buscar, el cuadro pierde el foco (se cierra el teclado), y la X solo borraba el texto. Ahora
+la X borra, devuelve el foco al cuadro (`FocusRequester.requestFocus()`) y abre el teclado
+(`LocalSoftwareKeyboardController.show()`). Se aplicó igual en todos los buscadores con X:
+
+| Archivo                         | Cuadro                               |
+| ------------------------------- | ------------------------------------ |
+| `ui/view/home/YouTube.kt`       | Búsqueda de YouTube y SoundCloud     |
+| `ui/view/home/InternetRadio.kt` | Búsqueda de radio y filtro de países |
+| `ui/view/Search.kt`             | Búsqueda de la biblioteca            |
+
+En `Search.kt` el `FocusRequester` ahora va en `remember` (antes se creaba uno nuevo en cada
+recomposición).
+
+### Verificación
+
+- Compila. Pendiente: probarlo después de publicar.
+
+Publicado en 26.1216.0124. Commit: pendiente.
+
+## 2026-12-16 — Descargar canciones y videos a la biblioteca (YouTube y SoundCloud)
+
+### Pedido
+
+Una opción **Descargar** en el ⋮ de abajo de Reproduciendo (donde están Favoritos, Reproducir
+siguiente…) para canciones que no son locales: solo audio o el video completo, a una subcarpeta de la
+música local, elegible en cada descarga y recordando la última. Formato de audio: .m4a (sin
+convertir). Subcarpeta por defecto: "Descargas".
+
+### Cómo funciona
+
+- **Dónde aparece:** en el menú de canción (`SongDropdownMenu`), solo para canciones de YouTube o
+  SoundCloud: el ⋮ de abajo de Reproduciendo y el menú de la canción en la cola. Radio no (es en
+  vivo).
+- **Diálogo:** "Solo audio (.m4a)" y, en YouTube, "Video completo (.mp4)"; abajo la carpeta con
+  "Cambiar". El tipo y la carpeta elegidos la última vez vienen preseleccionados
+  (`download_kind`, `download_folder`).
+- **Carpeta:** selector propio (grande, escalado), con las carpetas de la biblioteca como raíces;
+  se entra en subcarpetas, se crean nuevas ("Nueva carpeta", sugiere "Descargas") y "Guardar aquí".
+  La biblioteca solo tiene permiso de **lectura** sobre sus carpetas, así que la primera vez que se
+  usa una se abre el selector del sistema en esa carpeta para dar permiso de **escritura** (tocar
+  "Usar esta carpeta"; se guarda para siempre). La primera vez que se elige carpeta entra directo a
+  `Descargas` (la crea si falta). Si la carpeta no está dentro de la biblioteca, avisa que no va a
+  aparecer en la música local.
+- **Descarga** (`services/download/Downloads.kt`), de a una, en orden:
+  1. pide URLs nuevas (`NewPipeSource.resolveDownload`): YouTube = el mismo video H.264 hasta 1080p y
+     el audio AAC que se reproducen; SoundCloud = el progresivo, o HLS prefiriendo MP3;
+  2. baja en rangos de 1 MB (YouTube frena las descargas sin rango, igual que en
+     `ChunkedDataSource`), con reintentos; HLS: une los segmentos (rechaza HLS cifrado);
+  3. `MediaMuxer`: video + audio en un .mp4; el .m4a de YouTube (MP4 fragmentado, DASH) se reescribe
+     como .m4a normal para que la duración se lea bien;
+  4. escribe título, artista y portada (miniatura pasada a JPEG) con TagLib: función nueva
+     `writeMetadata` en metaphony (`AudioMetadataParser.cpp`, regla `-keep` agregada);
+  5. copia a la carpeta como "Artista - Título.m4a/.mp4" (si el título ya trae " - ", solo el
+     título) y agrega **ese archivo** a la biblioteca sin reescanear (`MediaExposer.addFile`; su ruta
+     es el id del documento, la misma que arma un escaneo completo).
+- **En segundo plano:** `DownloadService` (servicio en primer plano tipo `dataSync`, permiso
+  `FOREGROUND_SERVICE_DATA_SYNC`) mantiene la app viva mientras hay descargas, con la notificación de
+  progreso ("Descargando: …", %, cuántas en cola). Al terminar: notificación y aviso "Descargado: …"
+  o "No se pudo descargar: …".
+
+### Archivos
+
+| Archivo                                                   | Cambio                                                                |
+| --------------------------------------------------------- | --------------------------------------------------------------------- |
+| `services/download/Downloads.kt`                          | Nuevo: cola, descarga por rangos / HLS, mux, tags, guardado SAF       |
+| `services/download/DownloadService.kt`                    | Nuevo: servicio en primer plano mientras hay descargas                |
+| `services/download/DownloadNotifier.kt`                   | Nuevo: canal y notificaciones de progreso y fin                       |
+| `ui/components/DownloadDialog.kt`                         | Nuevo: diálogo, selector de carpeta y helpers SAF (`DownloadFolders`) |
+| `ui/components/SongCard.kt`                               | "Descargar" en `SongDropdownMenu` para canciones en línea             |
+| `services/youtube/NewPipeSource.kt`                       | `resolveDownload`, `pickDownload`, `Streams.audioSuffix`              |
+| `services/youtube/YouTube.kt`, `soundcloud/SoundCloud.kt` | Sufijo del audio; SoundCloud prefiere MP3 en HLS para descargar       |
+| `services/groove/MediaExposer.kt`                         | `addFile(uri)`: agrega un archivo sin escaneo completo                |
+| `metaphony/.../AudioMetadataParser.cpp` y `.kt`           | `writeMetadata` / `AudioMetadataParser.write`                         |
+| `services/Settings.kt`, `Core.kt`                         | `download_folder`, `download_kind`; `core.downloads`                  |
+| `AndroidManifest.xml`                                     | Permiso `FOREGROUND_SERVICE_DATA_SYNC` y el servicio                  |
+| `cli/icons/gen-faicons.mjs`                               | Iconos `Download`, `FileAudio`, `FileVideo`, `FolderPlus`             |
+| `i18n/*.toml`, `.phrasey/schema.toml`                     | 16 cadenas `Download*` en los 9 idiomas                               |
+
+### Verificación
+
+- Compila (Kotlin y la parte nativa; `libmetaphony.so` trae `writeMetadata` en arm64 y armv7).
+- Pendiente: probarlo en el teléfono después de publicar (descarga de audio, de video, permiso de
+  carpeta, que aparezca en la música local con portada).
+
+Publicado en 26.1216.0124. Commit: pendiente.
+
+## 2026-12-16 — Más buffer y lo cargado se ve en la barra de progreso
+
+### Pedido (lista de pendientes)
+
+"Que YouTube haga buffering de la canción para evitar interrupciones, y mostrar en la barra de progreso
+hasta dónde tocó y el buffer atenuado en la misma barra."
+
+### Cambio
+
+- **Buffer:** `NewPipeEngine` (YouTube y SoundCloud) cargaba hasta 2 minutos por delante. Ahora
+  `MIN_BUFFER_MS` = `MAX_BUFFER_MS` = 15 minutos: con solo audio (≈1 MB por minuto) es en la práctica
+  la canción entera, así que un corte de señal largo no la frena. Con video el tope es
+  `TARGET_BUFFER_BYTES` = 64 MB (`setPrioritizeTimeOverSizeThresholds(false)`), unos minutos de 1080p,
+  para no gastar demasiada memoria (el valor por defecto de ExoPlayer para video era 128 MB).
+- **Barra:** `RadioEngine.bufferedPosition` (nuevo, -1 por defecto = no aplica: archivos locales y
+  radio en vivo); `NewPipeEngine` lo copia de `player.bufferedPosition` en el mismo sondeo de 100 ms que
+  la posición. `RadioPlayer.PlaybackPosition` lleva `buffered` y `bufferedRatio`, y la barra de
+  Reproduciendo dibuja lo cargado en el color de acento con transparencia (`BUFFERED_ALPHA` = 0,35)
+  debajo de lo reproducido.
+
+| Archivo                             | Cambio                                                 |
+| ----------------------------------- | ------------------------------------------------------ |
+| `services/radio/RadioEngine.kt`     | `bufferedPosition`; buffer de 15 min con tope de 64 MB |
+| `services/radio/RadioPlayer.kt`     | `PlaybackPosition.buffered` y `bufferedRatio`          |
+| `ui/view/nowPlaying/BodyContent.kt` | La barra dibuja lo cargado atenuado                    |
+
+Compila. Publicado en 26.1216.1315; pendiente: probarlo en el equipo.
+
+Commit: pendiente.
+
+
+## 2026-12-16 — Descargas rechazadas (HTTP 403) hasta reiniciar la app
+
+### Problema
+
+Después de un rato de uso, todas las descargas terminaban en "No se pudo descargar". En el log del
+teléfono: `Downloads: retrying after HTTP 403` tres veces y luego el fallo. Al cerrar y volver a abrir
+la app, la misma descarga funcionaba.
+
+### Causa
+
+Desde la PC (por el mismo hotspot del teléfono) los mismos enlaces y encabezados funcionaban, así que
+no era la red ni la forma del pedido. Lo que un reinicio borra es el estado en memoria de NewPipe
+Extractor: el código del reproductor JavaScript de YouTube ya descargado (funciones de firma y del
+parámetro `n`), su caché de parámetros y la versión del cliente. Cuando YouTube cambia su reproductor,
+ese estado queda viejo y todos los enlaces nuevos salen rechazados con 403.
+
+### Cambio
+
+- `NewPipeSource.resetSession()`: borra los streams cacheados. `YouTube` además llama a
+  `YoutubeJavaScriptPlayerManager.clearAllCaches()` y `YoutubeParsingHelper.resetClientVersion()`
+  (como mucho una vez cada `MIN_RESET_GAP_MS` = 20 s).
+- Descargas (`Downloads.kt`): un 403 lanza `Refused` (sin reintentar el mismo enlace). `run()` reinicia
+  la sesión, borra lo bajado y vuelve a empezar **una vez** con enlaces nuevos. Cada intento está en
+  `download()`. Un 403 deja en el log host, protocolo, parámetros del enlace (sin firmas),
+  encabezados y el inicio de la respuesta (`logRefusal`).
+- El aviso de fallo dice el paso y el motivo, p. ej. "(audio: HTTP 403 at byte 0)".
+- Reproducción (`RadioEngine.kt`, `NewPipeEngine.onPlayerError`): si el error es un 403
+  (`isRefused`), reinicia la sesión en vez de solo invalidar la canción, y reintenta aunque la canción
+  no haya llegado a empezar (hasta `MAX_RECOVERIES`).
+
+### Archivos
+
+| Archivo                             | Cambio                                                      |
+| ----------------------------------- | ----------------------------------------------------------- |
+| `services/youtube/NewPipeSource.kt` | `resetSession()`                                            |
+| `services/youtube/YouTube.kt`       | `resetSession()` con los cachés de NewPipe Extractor        |
+| `services/download/Downloads.kt`    | `Refused`, reintento con sesión nueva, `step`, `logRefusal` |
+| `services/radio/RadioEngine.kt`     | `isRefused`; recuperación tras 403 también al inicio        |
+
+### Verificación
+
+Compila (`compileReleaseKotlin`). Sin probar en el teléfono: el fallo aparece solo después de un rato
+de uso. Publicado en 26.1216.2051.
+
+Commit: pendiente.
+
+
+## 2026-12-16 — La carga sigue después de que vuelve internet
+
+### Pedido
+
+Una canción de YouTube cargó por delante, se cortó internet y siguió sonando con lo cargado, pero al
+volver la conexión no siguió cargando.
+
+### Causa
+
+Al reconectar, el teléfono recibe otra IP pública, y YouTube ata cada enlace de stream a la IP que lo
+pidió. ExoPlayer reintenta el mismo rango cada 5 s para siempre, pero con el enlace viejo cada intento
+recibe 403, así que el buffer no crece. Solo cuando se agotaba lo cargado saltaba el error y la
+recuperación de `onPlayerError` volvía a resolver (con corte).
+
+### Cambio
+
+- `ChunkedDataSource`: nueva `LinkRefresher` y `Links` (compartida por todas las fuentes de una carga,
+  vía `Factory(refresher = ...)`). Si abrir un rango da 403, pide un enlace nuevo del mismo stream y
+  abre el mismo rango con él; los rangos siguientes ya usan el nuevo (`Links.current`). Como mucho un
+  cambio cada `MIN_REFRESH_GAP_MS` = 10 s por enlace; si no hay reemplazo, el error sigue como antes.
+- `NewPipeEngine.freshLink` (`RadioEngine.kt`): reinicia la sesión (`resetSession`), resuelve de nuevo
+  y devuelve el enlace equivalente (audio o video). Solo lo acepta si `itag` y `clen` coinciden (mismo
+  archivo, mismos offsets); si no, devuelve null y queda la recuperación de siempre.
+- SoundCloud en HLS no usa `ChunkedDataSource`, así que no cambia.
+
+### Verificación
+
+Compila (`compileReleaseKotlin`). Publicado en 26.1216.2051. Falta probar: reproducir, cortar internet hasta que
+cambie la IP, reconectar y ver que la parte cargada (atenuada) de la barra vuelve a crecer.
+
+Commit: pendiente.
+
+
+## 2026-12-21 — Menú ⋮ por canción y listas propias con YouTube / SoundCloud
+
+### Pedido (lista de pendientes)
+
+- "Poder mover a play next en YouTube" (desde el S23 Ultra de Alexandra).
+- Enviar la canción de YouTube o SoundCloud que suena a una lista propia; si no hay ninguna, pedir el
+  nombre; si hay, elegir cuál. El usuario prefirió un ⋮ por canción en vez de mantener presionado.
+
+### Cambio
+
+- `YouTubeResultRow` (`ui/view/home/YouTube.kt`): un ⋮ en cada fila (resultados, Sugerencias,
+  Historial, Favoritos y listas abiertas) abre `SongDropdownMenu`, el mismo menú de las canciones
+  locales. Va en un círculo oscuro en la esquina superior derecha de la portada (la duración queda
+  abajo): al final de la fila le quitaba demasiado ancho al título.
+- `SongDropdownMenu` (`ui/components/SongCard.kt`): para canciones en línea, Favorito usa los
+  Favoritos de su fuente (`toggleSaved`), como la estrella de Reproduciendo; antes iba a los Favoritos
+  de la biblioteca, que solo guardan archivos locales, y no hacía nada.
+  "Ver artista" y "Ver artista del álbum" no aparecen para canciones en línea: abrían una página
+  vacía de la biblioteca local.
+- Las listas guardan rutas de archivo. Una canción en línea tiene ruta `youtube/<id>` o
+  `soundcloud/<id>`, que `Playlist.getSongIds` no reconocía, así que se perdía. Ahora:
+  - `NewPipeSource.songIdOfPath` y `Core.onlineSongIdOfPath` convierten esa ruta en el id.
+  - `NewPipeSource.keep` guarda título, artista y portada en `<fuente>_kept.json`, para que la lista
+    las muestre después de reiniciar. Lo llama `PlaylistRepository.create` / `update`
+    (`keepOnline`).
+- `AddToPlaylistDialog`: sin listas, abre directo "Nueva lista"; la lista nueva se crea ya con la
+  canción y el diálogo se cierra.
+- En ese diálogo, el ⋮ de cada lista muestra solo Renombrar y Eliminar (`PlaylistDropdownMenu` con
+  `picking = true`). Reproducir, cola, exportar y demás siguen en el ⋮ de la pantalla de listas.
+
+### Verificación
+
+Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
+
+Commit: pendiente.
+
+## 2026-12-21 — Búsqueda de música compartida (Local, YouTube, SoundCloud)
+
+### Pedido (lista de pendientes)
+
+Una búsqueda de música se comparte entre Música local, YouTube y SoundCloud; la radio tiene su
+búsqueda propia. Al cambiar de pestaña busca solo (decisión del usuario).
+
+### Cambio
+
+- `Core.musicQuery`: el texto compartido. `NewPipeSource.query` y `setQuery` usan ese flujo en vez de
+  uno propio por fuente; la búsqueda local (`ui/view/Search.kt`) empieza con él y lo actualiza al
+  escribir. La radio (`Stations.query`) no cambia.
+- `NewPipeSource.lastSearched` recuerda lo último buscado en esa fuente. `followSharedQuery()`, llamado
+  al abrir la búsqueda de YouTube / SoundCloud, busca si el texto cambió en otra pestaña, o vuelve a las
+  sugerencias si se borró.
+
+### Verificación
+
+Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
+
+Commit: pendiente.
+
+## 2026-12-21 — Las sugerencias no cambian al agregar a la cola
+
+La canción siguiente se resuelve por adelantado y eso reemplazaba las sugerencias mientras se elegían
+canciones. Ahora `NewPipeSource.resolve` las cambia solo si la canción es la que suena; las demás esperan
+en `relatedAhead` hasta que se reproducen (`recordPlayed`).
+
+Commit: pendiente.

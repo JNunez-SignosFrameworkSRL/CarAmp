@@ -2,6 +2,7 @@ package com.junior0310.caramp.services.radio
 
 import com.junior0310.caramp.Core
 import com.junior0310.caramp.services.remote.remoteItemOf
+import com.junior0310.caramp.services.stations.Stations
 import kotlin.random.Random
 
 class RadioShorty(private val core: Core) {
@@ -75,6 +76,43 @@ class RadioShorty(private val core: Core) {
                 false
             }
         }
+    }
+
+    /**
+     * BigCar: a tapped song: goes right after the current one and plays now; the rest of the queue
+     * stays. With nothing queued, [songIds] (the list it was tapped in) follows it. Radio stations
+     * and songs don't share a queue.
+     */
+    fun playSong(songIds: List<String>, index: Int) {
+        val songId = songIds.getOrNull(index) ?: return
+        val radio = core.radio
+        val queue = radio.queue
+        if (queue.isEmpty() || queue.currentQueue.any { Stations.isStationId(it) }) {
+            playQueue(songIds, Radio.PlayOptions(index = index))
+            return
+        }
+        if (core.remoteClient.isCasting && core.remoteItemOf(songId) == null) {
+            core.remoteClient.notifyLocalBlocked()
+            return
+        }
+        val current = queue.currentSongIndex
+        if (queue.currentSongId == songId) {
+            radio.jumpTo(current)
+            return
+        }
+        val queuedAt = queue.currentQueue.indexOf(songId)
+        if (queuedAt >= 0) {
+            // Already there: moved, not repeated.
+            val to = if (queuedAt < current) current else current + 1
+            queue.move(queuedAt, to)
+            radio.jumpTo(to)
+            return
+        }
+        val to = current + 1
+        // With no player, add() itself starts it.
+        val startsAlone = !radio.hasPlayer
+        queue.add(songId, to, Radio.PlayOptions(index = to))
+        if (!startsAlone) radio.jumpTo(to)
     }
 
     fun playQueue(

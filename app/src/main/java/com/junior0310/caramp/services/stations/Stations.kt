@@ -134,6 +134,7 @@ class Stations(private val core: Core) {
 
     init {
         _recent.value = load(RECENT_FILE)
+        load(QUEUE_FILE)
         _favorites.value = load(FAVORITES_FILE)
         _top.value = load(TOP_FILE)
         _countries.value = loadCountriesFile()
@@ -430,6 +431,16 @@ class Stations(private val core: Core) {
         }
     }
 
+    // BigCar: remembers the queue's stations, so it can be restored after a restart.
+    private var queueIds: List<String> = emptyList()
+
+    fun keepQueue(songIds: List<String>) {
+        val ids = songIds.filter { isStationId(it) }.distinct()
+        if (ids == queueIds) return
+        queueIds = ids
+        persist(QUEUE_FILE, ids)
+    }
+
     fun clearRecent() {
         _recent.value = emptyList()
         persist(RECENT_FILE, emptyList())
@@ -601,6 +612,7 @@ class Stations(private val core: Core) {
         private const val MAX_SUBTITLE_TAGS = 2
         private const val REQUEST_TIMEOUT_MS = 30_000L
         private const val RECENT_FILE = "radio_recent.json"
+        private const val QUEUE_FILE = "radio_queue.json"
         private const val FAVORITES_FILE = "radio_favorites.json"
         private const val TOP_FILE = "radio_top.json"
         private const val COUNTRIES_FILE = "radio_countries.json"

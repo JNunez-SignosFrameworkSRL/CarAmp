@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.services.groove.Groove
 import com.junior0310.caramp.services.groove.repositories.SongRepository
-import com.junior0310.caramp.services.radio.Radio
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.ui.helpers.navigateToFolder
 import com.junior0310.caramp.utils.SimpleFileSystem
@@ -261,9 +260,9 @@ fun SongExplorerList(
                         ) { i, entry ->
                             context.core.groove.song.get(entry.key)?.let { song ->
                                 SongCard(context, song) {
-                                    context.core.radio.shorty.playQueue(
+                                    context.core.radio.shorty.playSong(
                                         sortedEntities.files.keys.toList(),
-                                        Radio.PlayOptions(index = i)
+                                        i,
                                     )
                                 }
                             }

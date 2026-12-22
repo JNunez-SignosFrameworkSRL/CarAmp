@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.services.groove.Groove
 import com.junior0310.caramp.services.groove.Song
 import com.junior0310.caramp.services.groove.repositories.SongRepository
-import com.junior0310.caramp.services.radio.Radio
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.utils.ActivityUtils
 import kotlinx.coroutines.launch
@@ -53,6 +52,8 @@ fun SongList(
     type: SongListType = SongListType.Default,
     disableHeartIcon: Boolean = false,
     enableAddMediaFoldersHint: Boolean = false,
+    // BigCar: gets the new order when a song is dragged; only in the "Custom" sort.
+    onReorder: ((List<String>) -> Unit)? = null,
 ) {
     val sortBy by type.getLastUsedSortBy(context).flow.collectAsState()
     val sortReverse by type.getLastUsedSortReverse(context).flow.collectAsState()
@@ -132,6 +133,9 @@ fun SongList(
 
                 else -> {
                     val lazyListState = rememberLazyListState()
+                    val songRows = rememberSongRows(sortedSongIds)
+                    val dragState = rememberSongRowsDragState(lazyListState, songRows)
+                    val canReorder = onReorder != null && sortBy == SongRepository.SortBy.CUSTOM
 
                     LazyColumn(
                         state = lazyListState,
@@ -139,11 +143,22 @@ fun SongList(
                     ) {
                         leadingContent?.invoke(this)
                         itemsIndexed(
-                            sortedSongIds,
-                            key = { i, x -> "$i-$x" },
+                            songRows.rows,
+                            key = { _, row -> row.key },
                             contentType = { _, _ -> Groove.Kind.SONG }
-                        ) { i, songId ->
-                            context.core.groove.song.get(songId)?.let { song ->
+                        ) { _, row ->
+                            val i = row.index
+                            context.core.groove.song.get(row.songId)?.let { song ->
+                                DraggableSongRow(
+                                    dragState,
+                                    songRows,
+                                    row,
+                                    enabled = canReorder,
+                                    onDrop = { _, _ ->
+                                        val order = songRows.rows.map { it.songId }
+                                        onReorder?.invoke(if (sortReverse) order.reversed() else order)
+                                    },
+                                ) {
                                 SongCard(
                                     context,
                                     song = song,
@@ -156,10 +171,11 @@ fun SongList(
                                         { onDismissRequest -> it(i, song, onDismissRequest) }
                                     },
                                 ) {
-                                    context.core.radio.shorty.playQueue(
+                                    context.core.radio.shorty.playSong(
                                         sortedSongIds,
-                                        Radio.PlayOptions(index = i)
+                                        i,
                                     )
+                                }
                                 }
                             }
                         }

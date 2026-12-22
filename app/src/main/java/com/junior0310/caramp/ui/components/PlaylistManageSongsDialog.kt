@@ -31,15 +31,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
+import com.junior0310.caramp.services.youtube.NewPipeSource
 import com.junior0310.caramp.ui.helpers.ViewContext
 
 @Composable
 fun PlaylistManageSongsDialog(
     context: ViewContext,
     selectedSongIds: List<String>,
+    // BigCar: a YouTube / SoundCloud list picks from that source's Favorites and History.
+    source: NewPipeSource? = null,
     onDone: (List<String>) -> Unit,
 ) {
-    val allSongIds by context.core.groove.song.all.collectAsState()
+    val localSongIds by context.core.groove.song.all.collectAsState()
+    val allSongIds = remember(source, localSongIds) {
+        if (source == null) localSongIds
+        else (selectedSongIds + source.saved.value + source.history.value).distinct()
+    }
     val nSelectedSongIds = remember { selectedSongIds.toMutableStateList() }
     var terms by remember { mutableStateOf("") }
     val songIds by remember(allSongIds, terms, selectedSongIds) {

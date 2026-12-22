@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.junior0310.caramp.services.groove.MediaExposer
 import com.junior0310.caramp.services.groove.Playlist
+import com.junior0310.caramp.services.youtube.NewPipeSource
 import com.junior0310.caramp.ui.components.LoaderScaffold
 import com.junior0310.caramp.ui.components.NewPlaylistDialog
 import com.junior0310.caramp.ui.components.PlaylistGrid
@@ -34,10 +35,13 @@ import com.junior0310.caramp.utils.ActivityUtils
 import com.junior0310.caramp.utils.Logger
 
 @Composable
-fun PlaylistsView(context: ViewContext) {
+fun PlaylistsView(context: ViewContext, source: NewPipeSource? = null) {
     val isUpdating by context.core.groove.playlist.isUpdating.collectAsState()
-    val playlists by context.core.groove.playlist.all.collectAsState()
-    val playlistsCount by context.core.groove.playlist.count.collectAsState()
+    // BigCar: each source has its own lists (null: local).
+    val allPlaylists by context.core.groove.playlist.all.collectAsState()
+    val playlists = remember(allPlaylists, source) {
+        allPlaylists.filter { context.core.newPipeSourceOf(it) == source }
+    }
     var showPlaylistCreator by remember { mutableStateOf(false) }
 
     val openPlaylistLauncher = rememberLauncherForActivityResult(
@@ -46,7 +50,7 @@ fun PlaylistsView(context: ViewContext) {
         uris.forEach { x ->
             try {
                 ActivityUtils.makePersistableReadableUri(context.core.applicationContext, x)
-                val playlist = Playlist.parse(context.core, null, x)
+                val playlist = Playlist.parse(context.core, null, x, source)
                 context.core.groove.playlist.add(playlist)
             } catch (err: Exception) {
                 Logger.error("PlaylistView", "import failed (activity result)", err)
@@ -63,7 +67,7 @@ fun PlaylistsView(context: ViewContext) {
         PlaylistGrid(
             context,
             playlistIds = playlists,
-            playlistsCount = playlistsCount,
+            playlistsCount = playlists.size,
             leadingContent = {
                 PlaylistControlBar(
                     context,
@@ -82,6 +86,7 @@ fun PlaylistsView(context: ViewContext) {
     if (showPlaylistCreator) {
         NewPlaylistDialog(
             context,
+            source = source,
             onDone = { playlist ->
                 showPlaylistCreator = false
                 context.core.groove.playlist.add(playlist)
@@ -114,7 +119,8 @@ private fun PlaylistControlBar(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(context.core.t.NewPlaylist)
+                // BigCar: short captions; this page is already about lists.
+                Text(context.core.t.New, maxLines = 1)
             }
         }
         ElevatedButton(
@@ -128,7 +134,7 @@ private fun PlaylistControlBar(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(context.core.t.ImportPlaylist)
+                Text(context.core.t.Import, maxLines = 1)
             }
         }
     }

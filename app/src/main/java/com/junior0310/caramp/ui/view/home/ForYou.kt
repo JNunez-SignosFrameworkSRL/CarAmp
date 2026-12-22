@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.junior0310.caramp.services.groove.repositories.SongRepository
-import com.junior0310.caramp.services.radio.Radio
 import com.junior0310.caramp.ui.components.IconTextBody
 import com.junior0310.caramp.ui.helpers.ViewContext
 import com.junior0310.caramp.ui.view.AlbumArtistViewRoute
@@ -176,9 +175,9 @@ fun ForYouView(context: ViewContext) {
                                         .width(tileWidth)
                                         .height(tileHeight),
                                     onClick = {
-                                        context.core.radio.shorty.playQueue(
+                                        context.core.radio.shorty.playSong(
                                             recentlyAddedSongs,
-                                            options = Radio.PlayOptions(index = i),
+                                            i,
                                         )
                                     }
                                 ) {

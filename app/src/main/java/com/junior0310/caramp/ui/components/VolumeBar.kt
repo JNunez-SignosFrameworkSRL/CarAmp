@@ -2,6 +2,9 @@ package com.junior0310.caramp.ui.components
 
 import com.junior0310.caramp.ui.icons.FaIcons
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -23,6 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +57,41 @@ fun VerticalVolumeBar(
     val ratio = if (casting) boxState?.volume ?: localRatio else localRatio
     val percent = (ratio.coerceIn(0f, 1f) * 100).roundToInt()
 
+    // BigCar: a tap glides to the new level (Settings.volumeTapDuration) instead of jumping, so a tap far up
+    // or down the bar doesn't blast or cut the sound. Dragging stays immediate (it is already
+    // gradual), and a new tap or drag takes over from wherever the glide is.
+    val scope = rememberCoroutineScope()
+    val ramp = remember { mutableStateOf<Job?>(null) }
+
+    fun ratioAt(y: Float, heightPx: Float) = (1f - (y / heightPx)).coerceIn(0f, 1f)
+
     fun applyFromY(y: Float, heightPx: Float) {
-        context.core.radio.setAppVolume(1f - (y / heightPx))
+        ramp.value?.cancel()
+        context.core.radio.setAppVolume(ratioAt(y, heightPx))
+    }
+
+    fun glideFromY(y: Float, heightPx: Float) {
+        ramp.value?.cancel()
+        val target = ratioAt(y, heightPx)
+        // Controller mode: each step would be a network command to the TV; set it at once.
+        if (context.core.remoteClient.casting.value) {
+            context.core.radio.setAppVolume(target)
+            return
+        }
+        val durationMs = (context.core.settings.volumeTapDuration.value * 1000).roundToInt()
+        if (durationMs <= 0) {
+            context.core.radio.setAppVolume(target)
+            return
+        }
+        ramp.value = scope.launch {
+            // Linear: an even pace, without the quick middle of the default easing.
+            Animatable(context.core.radio.appVolume).animateTo(
+                target,
+                tween(durationMs, easing = LinearEasing),
+            ) {
+                context.core.radio.setAppVolume(value)
+            }
+        }
     }
 
     // BigCar: keep everything translucent over the spectrum/video — the whole track is faint,
@@ -85,7 +126,7 @@ fun VerticalVolumeBar(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        detectTapGestures { offset -> applyFromY(offset.y, heightPx) }
+                        detectTapGestures { offset -> glideFromY(offset.y, heightPx) }
                     }
                     .pointerInput(Unit) {
                         detectVerticalDragGestures { change, _ ->

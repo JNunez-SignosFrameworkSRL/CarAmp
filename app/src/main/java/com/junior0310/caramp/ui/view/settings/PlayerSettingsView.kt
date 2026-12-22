@@ -41,6 +41,9 @@ fun PlayerSettingsView(context: ViewContext) {
     val scrollState = rememberScrollState()
     val fadePlayback by context.core.settings.fadePlayback.flow.collectAsState()
     val fadePlaybackDuration by context.core.settings.fadePlaybackDuration.flow.collectAsState()
+    val startVolumeEnabled by context.core.settings.startVolumeEnabled.flow.collectAsState()
+    val volumeTapDuration by context.core.settings.volumeTapDuration.flow.collectAsState()
+    val startVolume by context.core.settings.startVolume.flow.collectAsState()
     val requireAudioFocus by context.core.settings.requireAudioFocus.flow.collectAsState()
     val ignoreAudioFocusLoss by context.core.settings.ignoreAudioFocusLoss.flow.collectAsState()
     val playOnHeadphonesConnect by context.core.settings.playOnHeadphonesConnect.flow.collectAsState()
@@ -164,6 +167,83 @@ fun PlayerSettingsView(context: ViewContext) {
                             )
                         },
                     )
+                    // BigCar: how slowly a tap on the volume bar changes the volume.
+                    HorizontalDivider()
+                    SettingsSliderTile(
+                        context,
+                        icon = {
+                            Icon(FaIcons.VolumeUp, null)
+                        },
+                        title = {
+                            Text(context.core.t.VolumeTapDuration)
+                        },
+                        label = { value ->
+                            Text(context.core.t.XSecs(value.toString()))
+                        },
+                        range = 0f..5f,
+                        initialValue = volumeTapDuration,
+                        onValue = { value ->
+                            value.times(2).roundToInt().toFloat().div(2)
+                        },
+                        onChange = { value ->
+                            context.core.settings.volumeTapDuration.setValue(value)
+                        },
+                        onReset = {
+                            context.core.settings.volumeTapDuration.setValue(
+                                context.core.settings.volumeTapDuration.defaultValue,
+                            )
+                        },
+                    )
+                    // BigCar: start at a low volume (services/StartVolume.kt).
+                    HorizontalDivider()
+                    SettingsSwitchTile(
+                        icon = {
+                            Icon(FaIcons.VolumeUp, null)
+                        },
+                        title = {
+                            Column {
+                                Text(context.core.t.StartVolume)
+                                Text(
+                                    context.core.t.StartVolumeDesc,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                )
+                            }
+                        },
+                        value = startVolumeEnabled,
+                        onChange = { value ->
+                            context.core.settings.startVolumeEnabled.setValue(value)
+                        }
+                    )
+                    if (startVolumeEnabled) {
+                        HorizontalDivider()
+                        SettingsSliderTile(
+                            context,
+                            icon = {
+                                Icon(FaIcons.VolumeUp, null)
+                            },
+                            title = {
+                                Text(context.core.t.StartVolume)
+                            },
+                            label = { value ->
+                                Text("${(value * 100).roundToInt()}%")
+                            },
+                            range = 0.05f..1f,
+                            initialValue = startVolume,
+                            onValue = { value ->
+                                (value * 20).roundToInt() / 20f // 5% steps
+                            },
+                            onChange = { value ->
+                                context.core.settings.startVolume.setValue(value)
+                            },
+                            onReset = {
+                                context.core.settings.startVolume.setValue(
+                                    context.core.settings.startVolume.defaultValue,
+                                )
+                            },
+                        )
+                    }
                     HorizontalDivider()
                     SettingsSwitchTile(
                         icon = {

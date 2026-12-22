@@ -2,19 +2,17 @@ package com.junior0310.caramp.services.radio
 
 import android.app.Notification
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.ServiceCompat
 import com.junior0310.caramp.R
 import com.junior0310.caramp.Core
 
 class RadioNotificationManager(val core: Core) {
     private var manager = NotificationManagerCompat.from(core.applicationContext)
     private var lastNotification: Notification? = null
-    // BigCar: the last notification ever built, kept even after cancel() (see onServiceStart).
-    private var lastBuilt: Notification? = null
+    // BigCar: this manager asked for the service and it has not started yet.
+    @Volatile
+    private var requested = false
 
     enum class State {
         PREPARING,
@@ -55,10 +53,11 @@ class RadioNotificationManager(val core: Core) {
     }
 
     fun notify(notification: Notification) {
-        lastBuilt = notification
+        if (core.cleared) return
+        RadioNotificationService.notification = notification
         if (!hasService) {
-            createService()
             lastNotification = notification
+            createService()
             return
         }
         try {
@@ -82,33 +81,33 @@ class RadioNotificationManager(val core: Core) {
             return
         }
         val intent = Intent(core.applicationContext, RadioNotificationService::class.java)
-        core.applicationContext.startForegroundService(intent)
+        // Before starting it: updates come from another thread, and the start could arrive first.
+        requested = true
         state = State.PREPARING
+        try {
+            core.applicationContext.startForegroundService(intent)
+        } catch (err: Exception) {
+            requested = false
+            state = State.DESTROYED
+            throw err
+        }
     }
 
-    // BigCar: a service started with startForegroundService() MUST call startForeground(), even when
-    // playback was cancelled while it was starting (cancel() clears lastNotification). Skipping it
-    // made Android kill the app with "CarAmp no responde" (ANR: startForegroundService() did not then
-    // call startForeground()). Now it always goes foreground and, if cancelled meanwhile, stops
-    // right after.
+    // BigCar: the service is already in the foreground here (see RadioNotificationService). If playback
+    // was cancelled while it was starting, it stops right after. A start asked by another manager is
+    // ignored: cancelling it left that one without its service and crashed the app.
     private fun onServiceStart() {
+        if (!requested) return
+        requested = false
         val cancelledWhileStarting = state == State.DESTROYED
         state = State.READY
-        (lastNotification ?: lastBuilt)?.let { notification ->
-            lastNotification = null
-            ServiceCompat.startForeground(
-                service!!,
-                RadioNotification.NOTIFICATION_ID,
-                notification,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                } else {
-                    0
-                }
-            )
-        }
         if (cancelledWhileStarting) {
             cancel()
+            return
+        }
+        lastNotification?.let {
+            lastNotification = null
+            notify(it)
         }
     }
 

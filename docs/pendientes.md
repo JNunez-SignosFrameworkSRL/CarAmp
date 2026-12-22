@@ -88,3 +88,38 @@ página de Actualizaciones, y soltar después de abrir la lista no cuenta como t
   estaba conectado al publicar).
 
 Commit: 0da66fd.
+
+## 2026-12-16 — Fotos en los arreglos pendientes
+
+### Pedido (lista de pendientes)
+
+"Permitir tomar fotos con el celular al registrar una mejora pendiente, como soporte visual."
+
+### Cómo funciona
+
+- Junto a **Agregar** hay dos botones: **cámara** (solo si el equipo tiene cámara: usa la app de
+  cámara del sistema vía `TakePicture` y el `FileProvider` existente) e **imagen** (selector de fotos
+  del sistema, útil para capturas de pantalla). También al editar un arreglo, y cada miniatura tiene una
+  ✕ para quitarla.
+- La foto se gira según su EXIF, se achica a 1600 px de lado mayor y se guarda como JPEG 85 %
+  (`PendingFixes.preparePhoto`, con `ImageDecoder`) en `filesDir/pending-photos/`, con nombre
+  `foto-<fecha>-<n>.jpg`.
+- En el archivo, las fotos van debajo del texto del arreglo como líneas `![foto](foto-….jpg)`, y los
+  archivos se suben a la misma carpeta `Pendientes` **antes** de guardar la lista que los nombra (sin
+  conexión esperan en el equipo, como el texto). Al borrar un arreglo, o quitar una foto, el archivo
+  también se borra del servidor.
+- Las tarjetas muestran las fotos como miniaturas; tocar una la abre a pantalla completa.
+- Un arreglo puede ser solo fotos, sin texto.
+- Del lado de Claude: al leer la lista se bajan esas fotos y se miran junto con el texto.
+
+| Archivo                               | Cambio                                                                            |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| `services/PendingFixes.kt`            | `Fix.photos`, `Edit.photos`; preparar, subir y borrar fotos; formato `![foto](…)` |
+| `ui/view/PendingFixesView.kt`         | Botones cámara / imagen, miniaturas con ✕, vista a pantalla completa              |
+| `res/xml/update_paths.xml`            | Carpeta `pending-photos/` en el `FileProvider`                                    |
+| `cli/icons/gen-faicons.mjs`           | Icono `Camera`                                                                    |
+| `i18n/*.toml`, `.phrasey/schema.toml` | `PendingFixesTakePhoto`, `PendingFixesAddImage`, `PendingFixesPhotoFailed`        |
+
+Compila. Publicado en 26.1216.1315; pendiente: probarlo en el equipo.
+
+Commit: pendiente.

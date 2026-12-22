@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.junior0310.caramp.services.AppMeta
 import com.junior0310.caramp.services.Updater
 import com.junior0310.caramp.services.PendingFixes
+import com.junior0310.caramp.services.BrightnessSchedule
+import com.junior0310.caramp.services.StartVolume
 import com.junior0310.caramp.services.Permissions
 import com.junior0310.caramp.services.Settings
 import com.junior0310.caramp.services.database.Database
@@ -39,6 +41,10 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     val permission = Permissions(this)
     val settings = Settings(this)
     val database = Database(this)
+    // BigCar: one search text for music: Local search, YouTube and SoundCloud share it (type once,
+    // see it in the others). Internet radio keeps its own (Stations.query).
+    val musicQuery = kotlinx.coroutines.flow.MutableStateFlow("")
+
     // BigCar: YouTube search + streams (transient songs outside the local library). Created before
     // groove because SongRepository.get falls back to it.
     val youtube = YouTube(this)
@@ -58,6 +64,11 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     val updater = Updater(this)
     // BigCar: the user's list of fixes to do (Nextcloud Pendientes/PendingFixes.md).
     val pendingFixes = PendingFixes(this)
+    // BigCar: automatic brightness by time of day.
+    val brightnessSchedule = BrightnessSchedule(this)
+    val startVolume = StartVolume(this)
+    // BigCar: downloads of YouTube / SoundCloud songs into the local library.
+    val downloads = com.junior0310.caramp.services.download.Downloads(this)
     val translator = Translator(this)
 
     var t by mutableStateOf(translator.getCurrentTranslation())
@@ -65,6 +76,12 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     val applicationContext get() = getApplication<Application>().applicationContext
     var closeApp: (() -> Unit)? = null
     private var isReady = false
+
+    // BigCar: this Core was discarded (Android can open the app twice in a row and rebuild it); what it
+    // still had loading must not restore the queue or play next to the new one.
+    @Volatile
+    var cleared = false
+        private set
     private var hooks = listOf(this, radio, groove)
 
     internal fun emitReady() {
@@ -93,10 +110,13 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     }
 
     override fun onCoreReady() {
+        settings.addListsTab()
         recordYouTubeHistory()
         checkVersion()
         // BigCar: fixes written without internet (e.g. in the car) go up on the next start.
         pendingFixes.uploadQueued()
+        brightnessSchedule.start(viewModelScope)
+        startVolume.start()
         // BigCar: run the remote-control server while its setting (and the main remote switch) is on.
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(
@@ -130,6 +150,7 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     }
 
     override fun onCleared() {
+        cleared = true
         super.onCleared()
         remoteServer.stop()
         remoteClient.release()
@@ -143,6 +164,10 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     // BigCar: a YouTube video that becomes the current song goes to the YouTube History tab. Done on
     // Started (not when the engine prepares) because the next song is pre-prepared before it plays.
     /** BigCar: the online (NewPipe) source a song id belongs to: YouTube, SoundCloud or none. */
+    // BigCar: a YouTube / SoundCloud song id from a user list's stored path.
+    fun onlineSongIdOfPath(path: String): String? =
+        youtube.songIdOfPath(path) ?: soundcloud.songIdOfPath(path)
+
     fun newPipeSourceOf(songId: String?): NewPipeSource? = when {
         songId == null -> null
         youtube.owns(songId) -> youtube

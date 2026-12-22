@@ -48,7 +48,7 @@ object FaIcons {
         faDataDuotone,
     )
     private val cache = Array(FaStyle.entries.size) { HashMap<String, ImageVector>() }
-    private val mirrored = setOf("ArrowBack", "Label", "PlaylistAdd", "PlaylistPlay", "QueueMusic", "Sort", "VolumeMute", "VolumeUp", "Wysiwyg", "Article")
+    private val mirrored = setOf("ArrowBack", "Label", "PlaylistAdd", "PlaylistPlay", "QueueMusic", "Sort", "VolumeMute", "VolumeUp", "Wysiwyg", "Article", "ListView")
 
     /** Vector for an explicit style — used by the icon-style picker previews. */
     fun vector(style: FaStyle, name: String): ImageVector =
@@ -114,13 +114,18 @@ object FaIcons {
     val FavoriteBorder: ImageVector get() = get("FavoriteBorder")
     val FilterAlt: ImageVector get() = get("FilterAlt")
     val FindInPage: ImageVector get() = get("FindInPage")
+    val Download: ImageVector get() = get("Download")
+    val FileAudio: ImageVector get() = get("FileAudio")
+    val FileVideo: ImageVector get() = get("FileVideo")
     val Folder: ImageVector get() = get("Folder")
     val FolderCopy: ImageVector get() = get("FolderCopy")
     val FolderOpen: ImageVector get() = get("FolderOpen")
+    val FolderPlus: ImageVector get() = get("FolderPlus")
     val FormatSize: ImageVector get() = get("FormatSize")
     val Forward30: ImageVector get() = get("Forward30")
     val GraphicEq: ImageVector get() = get("GraphicEq")
     val GridView: ImageVector get() = get("GridView")
+    val ListView: ImageVector get() = get("ListView")
     val Group: ImageVector get() = get("Group")
     val Headphones: ImageVector get() = get("Headphones")
     val Headset: ImageVector get() = get("Headset")
@@ -128,6 +133,7 @@ object FaIcons {
     val Home: ImageVector get() = get("Home")
     val Icons: ImageVector get() = get("Icons")
     val Image: ImageVector get() = get("Image")
+    val Camera: ImageVector get() = get("Camera")
     val ImportExport: ImageVector get() = get("ImportExport")
     val Info: ImageVector get() = get("Info")
     val KeyboardDoubleArrowLeft: ImageVector get() = get("KeyboardDoubleArrowLeft")
@@ -182,6 +188,7 @@ object FaIcons {
     val EarthAmericas: ImageVector get() = get("EarthAmericas")
     val LocationDot: ImageVector get() = get("LocationDot")
     val KeyBackspace: ImageVector get() = get("KeyBackspace")
+    val KeyHide: ImageVector get() = get("KeyHide")
     val KeyShift: ImageVector get() = get("KeyShift")
     val KeyShiftOn: ImageVector get() = get("KeyShiftOn")
     val KeyCapsLock: ImageVector get() = get("KeyCapsLock")

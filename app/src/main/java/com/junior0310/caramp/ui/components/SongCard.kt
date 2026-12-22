@@ -190,6 +190,14 @@ fun SongDropdownMenu(
 ) {
     var showInfoDialog by remember { mutableStateOf(false) }
     var showAddToPlaylistDialog by remember { mutableStateOf(false) }
+    // BigCar: YouTube / SoundCloud songs can be downloaded into the local library.
+    var showDownloadDialog by remember { mutableStateOf(false) }
+    val online = context.core.newPipeSourceOf(song.id)
+    val downloadable = online != null
+    // BigCar: a YouTube / SoundCloud song's star is its source's Favorites (as in Now Playing);
+    // the library Favorites list only holds local files.
+    val savedIds = online?.saved?.collectAsState()?.value
+    val favorite = if (online != null) song.id in savedIds.orEmpty() else isFavorite
 
     ScaledDropdownMenu(
         expanded = expanded,
@@ -201,12 +209,16 @@ fun SongDropdownMenu(
             },
             text = {
                 Text(
-                    if (isFavorite) context.core.t.Unfavorite
+                    if (favorite) context.core.t.Unfavorite
                     else context.core.t.Favorite
                 )
             },
             onClick = {
                 onDismissRequest()
+                if (online != null) {
+                    online.toggleSaved(song.id)
+                    return@DropdownMenuItem
+                }
                 context.core.groove.playlist.run {
                     when {
                         isFavorite -> unfavorite(song.id)
@@ -239,7 +251,7 @@ fun SongDropdownMenu(
             },
             onClick = {
                 onDismissRequest()
-                context.core.radio.queue.add(song.id)
+                context.core.radio.queue.enqueue(song.id)
             }
         )
         DropdownMenuItem(
@@ -254,7 +266,19 @@ fun SongDropdownMenu(
                 showAddToPlaylistDialog = true
             }
         )
-        song.artists.forEach { artistName ->
+        if (downloadable) {
+            DropdownMenuItem(
+                leadingIcon = { Icon(FaIcons.Download, null) },
+                text = { Text(context.core.t.Download) },
+                onClick = {
+                    onDismissRequest()
+                    showDownloadDialog = true
+                },
+            )
+        }
+        // BigCar: a YouTube / SoundCloud song's artist has no page in the local library (it opened
+        // an empty one), so the artist entries are only for local songs.
+        if (online == null) song.artists.forEach { artistName ->
             DropdownMenuItem(
                 leadingIcon = {
                     Icon(FaIcons.Person, null)
@@ -268,7 +292,7 @@ fun SongDropdownMenu(
                 }
             )
         }
-        song.albumArtists.forEach { albumArtist ->
+        if (online == null) song.albumArtists.forEach { albumArtist ->
             DropdownMenuItem(
                 leadingIcon = {
                     Icon(FaIcons.Person, null)
@@ -335,6 +359,10 @@ fun SongDropdownMenu(
             }
         )
         trailingContent?.invoke(this, onDismissRequest)
+    }
+
+    if (showDownloadDialog) {
+        DownloadDialog(context, song) { showDownloadDialog = false }
     }
 
     if (showInfoDialog) {

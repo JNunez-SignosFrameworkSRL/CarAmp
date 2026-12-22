@@ -40,6 +40,8 @@ fun PlaylistGrid(
             ResponsiveGridColumns(horizontalGridColumns, verticalGridColumns)
         }
     }
+    // BigCar: grid of covers or one row per list.
+    val asRows by context.core.settings.playlistsAsRows.flow.collectAsState()
     var showModifyLayoutSheet by remember { mutableStateOf(false) }
 
     MediaSortBarScaffold(
@@ -68,6 +70,10 @@ fun PlaylistGrid(
                     onShowModifyLayout = {
                         showModifyLayoutSheet = true
                     },
+                    asRows = asRows,
+                    onAsRowsChange = {
+                        context.core.settings.playlistsAsRows.setValue(it)
+                    },
                 )
             }
         },
@@ -86,14 +92,17 @@ fun PlaylistGrid(
                     }
                 )
 
-                else -> ResponsiveGrid(gridColumns) {
+                else -> ResponsiveGrid(if (asRows) ResponsiveGridColumns(1, 1) else gridColumns) {
                     itemsIndexed(
                         sortedPlaylistIds,
                         key = { i, x -> "$i-$x" },
                         contentType = { _, _ -> Groove.Kind.PLAYLIST }
                     ) { _, playlistId ->
                         context.core.groove.playlist.get(playlistId)?.let { playlist ->
-                            PlaylistTile(context, playlist)
+                            when {
+                                asRows -> PlaylistRow(context, playlist)
+                                else -> PlaylistTile(context, playlist)
+                            }
                         }
                     }
                 }

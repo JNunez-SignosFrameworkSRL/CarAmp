@@ -62,7 +62,7 @@ fun GenericSongListDropdown(
             },
             onClick = {
                 onDismissRequest()
-                context.core.radio.queue.add(songIds)
+                context.core.radio.queue.enqueue(songIds)
             }
         )
         DropdownMenuItem(
