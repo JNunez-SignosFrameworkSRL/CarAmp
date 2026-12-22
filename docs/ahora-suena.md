@@ -527,7 +527,7 @@ visualización y del menú ⋮, para cualquier fuente.
 
 Publicado en 26.1222.1245 (sin probar en un equipo: el teléfono no estaba conectado).
 
-Commit: pendiente.
+Commit: 40261de.
 
 ## 2026-12-22 — Tocar el espectro lo cambia también con Random
 
@@ -541,7 +541,7 @@ completa sí lo hacía bien.
 
 Publicado en 26.1222.1318 (sin probar en un equipo).
 
-Commit: pendiente.
+Commit: 40261de.
 
 ## 2026-12-22 — El mismo espectro al entrar y salir de pantalla completa
 
@@ -552,7 +552,9 @@ propio paso de color "por tiempo", y elegía otra al aparecer.
   mezcla si cambió la canción (por canción) o se encendió Random, no porque aparezca un espectro.
 - El toque llama a `SpectrumLook.shuffle()`; se quitó `SpectrumFullscreen.reshuffle`.
 
-Commit: pendiente.
+Publicado en 26.1222.1424.
+
+Commit: 40261de.
 
 ## 2026-12-22 — El volumen ya no salta si el dedo se desliza al tocar
 
@@ -565,4 +567,6 @@ posición del dedo de golpe.
 - El avance se calcula por cuadro con tope de 50 ms: un cuadro atrasado ya no produce un salto, y no
   depende de la escala de animaciones de Android.
 
-Commit: pendiente.
+Publicado en 26.1222.1424.
+
+Commit: 40261de.
