@@ -122,4 +122,4 @@ Commit: 0da66fd.
 
 Compila. Publicado en 26.1216.1315; pendiente: probarlo en el equipo.
 
-Commit: pendiente.
+Commit: 22ea092.

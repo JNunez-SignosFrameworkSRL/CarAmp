@@ -195,7 +195,7 @@ largo, no solo el de actualización.
 
 Compila. Publicado en 26.1216.1315; pendiente: probarlo en el equipo.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 
 ## 2026-12-16 — Historial y aviso de versión a todo el ancho
@@ -222,4 +222,4 @@ no cambian.
 
 Compila (`compileReleaseKotlin`). Publicado en 26.1216.2051; falta verlo en el auto.
 
-Commit: pendiente.
+Commit: 22ea092.

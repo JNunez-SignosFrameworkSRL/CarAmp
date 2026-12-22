@@ -391,7 +391,7 @@ recomposición).
 
 - Compila. Pendiente: probarlo después de publicar.
 
-Publicado en 26.1216.0124. Commit: pendiente.
+Publicado en 26.1216.0124. Commit: 22ea092.
 
 ## 2026-12-16 — Descargar canciones y videos a la biblioteca (YouTube y SoundCloud)
 
@@ -458,7 +458,7 @@ convertir). Subcarpeta por defecto: "Descargas".
 - Pendiente: probarlo en el teléfono después de publicar (descarga de audio, de video, permiso de
   carpeta, que aparezca en la música local con portada).
 
-Publicado en 26.1216.0124. Commit: pendiente.
+Publicado en 26.1216.0124. Commit: 22ea092.
 
 ## 2026-12-16 — Más buffer y lo cargado se ve en la barra de progreso
 
@@ -488,7 +488,7 @@ hasta dónde tocó y el buffer atenuado en la misma barra."
 
 Compila. Publicado en 26.1216.1315; pendiente: probarlo en el equipo.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 
 ## 2026-12-16 — Descargas rechazadas (HTTP 403) hasta reiniciar la app
@@ -535,7 +535,7 @@ ese estado queda viejo y todos los enlaces nuevos salen rechazados con 403.
 Compila (`compileReleaseKotlin`). Sin probar en el teléfono: el fallo aparece solo después de un rato
 de uso. Publicado en 26.1216.2051.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 
 ## 2026-12-16 — La carga sigue después de que vuelve internet
@@ -568,7 +568,7 @@ recuperación de `onPlayerError` volvía a resolver (con corte).
 Compila (`compileReleaseKotlin`). Publicado en 26.1216.2051. Falta probar: reproducir, cortar internet hasta que
 cambie la IP, reconectar y ver que la parte cargada (atenuada) de la barra vuelve a crecer.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 
 ## 2026-12-21 — Menú ⋮ por canción y listas propias con YouTube / SoundCloud
@@ -605,7 +605,7 @@ Commit: pendiente.
 
 Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — Búsqueda de música compartida (Local, YouTube, SoundCloud)
 
@@ -627,7 +627,7 @@ búsqueda propia. Al cambiar de pestaña busca solo (decisión del usuario).
 
 Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — Las sugerencias no cambian al agregar a la cola
 
@@ -635,4 +635,4 @@ La canción siguiente se resuelve por adelantado y eso reemplazaba las sugerenci
 canciones. Ahora `NewPipeSource.resolve` las cambia solo si la canción es la que suena; las demás esperan
 en `relatedAhead` hasta que se reproducen (`recordPlayed`).
 
-Commit: pendiente.
+Commit: 22ea092.

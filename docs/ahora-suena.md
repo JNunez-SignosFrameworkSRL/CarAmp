@@ -376,7 +376,7 @@ Commit: 0da66fd.
 
 - Compila (`:app:compileReleaseKotlin`). Pendiente: probarlo después de publicar.
 
-Publicado en 26.1216.0124. Commit: pendiente.
+Publicado en 26.1216.0124. Commit: 22ea092.
 
 
 ## 2026-12-21 — Volumen bajo al iniciar y cambio gradual en la barra
@@ -403,7 +403,7 @@ Publicado en 26.1216.0124. Commit: pendiente.
 
 Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — "Añadir a la cola" va antes de lo que sigue solo
 
@@ -430,7 +430,7 @@ cola" ponía la canción en el lugar 21; debe ser la 2, y las otras correrse.
 
 Compila. Publicado en 26.1221.2223.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — Reordenar canciones arrastrando (cola y listas)
 
@@ -446,7 +446,7 @@ Commit: pendiente.
 
 Compila. Publicado en 26.1221.2223.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — La cola se conserva al reiniciar la app
 
@@ -458,7 +458,7 @@ sugerencias se perdían al reiniciar, porque sus datos no se guardaban.
 - `Radio.saveQueueSoon` guarda la cola 1 s después de cada cambio (antes solo al pasar a segundo plano).
 - El botón de vaciar en Cola también borra la copia guardada.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — Botón Cola en el mini reproductor y aviso al agregar
 
@@ -471,7 +471,7 @@ Commit: pendiente.
 
 Compila. Publicado en 26.1221.2223.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — Cola: limpiar solo las canciones marcadas
 
@@ -483,7 +483,7 @@ Antes, al marcar canciones aparecía un botón de borrar en lugar de guardar, y 
 - `RadioQueue.remove`: si se quita la canción actual sigue la siguiente; si no hay siguiente, queda en
   pausa en la última. En pausa ya no empieza a sonar. Textos `SelectAll` y `XSelected`.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — Tiempo configurable del cambio de volumen al tocar
 
@@ -492,7 +492,7 @@ Los 500 ms fijos de `VOLUME_RAMP_MS` eran muy rápidos. Ahora los da `Settings.v
 Reproductor, de 0 (al instante) a 5 s en pasos de 0,5. Arrastrar sigue siendo inmediato. Texto
 `VolumeTapDuration`.
 
-Commit: pendiente.
+Commit: 22ea092.
 
 ## 2026-12-21 — Cierre al abrir la app (servicio de la notificación)
 
@@ -506,4 +506,4 @@ cola y los dos compitieron por el servicio.
   notificación, antes de publicarse en `instance`.
 - `RadioNotificationManager`: `requested` hace que solo atienda los inicios que pidió.
 
-Commit: pendiente.
+Commit: 22ea092.

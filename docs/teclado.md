@@ -203,4 +203,4 @@ vuelve a aparecer.
 
 Compila (`compileReleaseKotlin`). Publicado en 26.1221.2223.
 
-Commit: pendiente.
+Commit: 22ea092.
