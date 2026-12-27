@@ -24,18 +24,26 @@ object RadioEffects {
         private var timer: Timer? = null
         private var ended = false
 
+        // BigCar: the goal can move while fading (the volume bar), and the last step lands exactly on it.
+        @Volatile
+        private var goal = options.to
+
+        @Volatile
+        private var volume = options.from
+
+        /** BigCar: aim for [to] in the time left; a lower goal than the current level applies at once. */
+        fun retarget(to: Float) {
+            goal = to
+            volume = min(volume, to)
+        }
+
         fun start() {
-            val increments =
-                (options.to - options.from) * (options.interval.toFloat() / options.duration)
-            var volume = options.from
-            val isReverse = options.to < options.from
+            var stepsLeft = max(1, options.duration / options.interval)
             timer = kotlin.concurrent.timer(period = options.interval.toLong()) {
-                if (volume != options.to) {
+                if (stepsLeft > 0) {
+                    volume += (goal - volume) / stepsLeft
+                    stepsLeft--
                     onUpdate(volume)
-                    volume = when {
-                        isReverse -> max(options.to, volume + increments)
-                        else -> min(options.to, volume + increments)
-                    }
                 } else {
                     ended = true
                     onFinish(true)

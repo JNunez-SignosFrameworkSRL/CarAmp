@@ -138,12 +138,18 @@ object ScreenTouch {
     }
 }
 
-// BigCar: the edge bars fade to EDGE_BARS_IDLE_ALPHA after EDGE_BARS_IDLE_MS without touches, and
-// come back solid on any touch (while a finger is down they stay solid). It used to happen only in
-// the fullscreen spectrum / video (at 0.3); now also in the normal Now Playing view, almost invisible.
+// BigCar: the edge bars fade after EDGE_BARS_IDLE_MS without touches, and come back solid on any touch
+// (while a finger is down they stay solid), in every view. Each part keeps its own share of its normal
+// opacity: the line almost disappears, the icon and the percentage dim, the level marker stays clear.
 private const val EDGE_BARS_IDLE_MS = 10_000L
-private const val EDGE_BARS_IDLE_ALPHA = 0.2f
+internal const val EDGE_BARS_IDLE_TRACK = 0.2f
+internal const val EDGE_BARS_IDLE_LABELS = 0.5f
+internal const val EDGE_BARS_IDLE_MARKER = 0.8f
 private const val EDGE_BARS_FADE_MS = 400
+
+/** Opacity of a bar part: [idle] when [awake] is 0, full when it is 1. */
+internal fun Modifier.idleAlpha(idle: Float, awake: () -> Float): Modifier =
+    graphicsLayer { alpha = idle + (1f - idle) * awake() }
 
 /** Extra in-app dim for the lower part of the slider range (0 at ratio>=0.6, up to 0.9 at 0). */
 fun brightnessOverlayAlpha(ratio: Float): Float {
@@ -151,7 +157,7 @@ fun brightnessOverlayAlpha(ratio: Float): Float {
     return if (r >= 0.6f) 0f else (0.6f - r) / 0.6f * 0.9f
 }
 
-private fun readSystemBrightnessRatio(app: Context): Float =
+fun readSystemBrightnessRatio(app: Context): Float =
     Settings.System.getInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 255) / 255f
 
 /**
@@ -197,22 +203,16 @@ fun writeSystemBrightness(app: Context, ratio: Float): Boolean {
     return true
 }
 
-fun applyBrightness(context: ViewContext, value: Float) {
-    val ratio = value.coerceIn(0f, 1f)
-    if (context.core.settings.brightnessMode.value == BrightnessMode.Screen) {
-        val app = context.core.applicationContext
-        if (!writeSystemBrightness(app, ratio)) {
-            context.activity.startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                    Uri.parse("package:${app.packageName}"),
-                ),
-            )
-        }
-    } else {
-        // App mode keeps its own remembered level; Screen mode's truth lives in the system value.
-        context.core.settings.appBrightness.setValue(ratio)
-    }
+/** BigCar: true when the brightness can be set; if not (Screen mode), opens the grant screen. */
+private fun ensureCanSetBrightness(context: ViewContext): Boolean {
+    if (context.core.brightnessGlide.canSet()) return true
+    context.activity.startActivity(
+        Intent(
+            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            Uri.parse("package:${context.core.applicationContext.packageName}"),
+        ),
+    )
+    return false
 }
 
 /**
@@ -257,10 +257,10 @@ fun BrightnessHost(context: ViewContext) {
             awake = false
         }
     }
-    val barsAlpha by animateFloatAsState(
-        targetValue = if (awake) 1f else EDGE_BARS_IDLE_ALPHA,
+    val barsAwake by animateFloatAsState(
+        targetValue = if (awake) 1f else 0f,
         animationSpec = tween(EDGE_BARS_FADE_MS),
-        label = "edge-bars-alpha",
+        label = "edge-bars-awake",
     )
 
     // BigCar: the host's own window offset, to turn the anchors (window px) into local offsets.
@@ -304,9 +304,9 @@ fun BrightnessHost(context: ViewContext) {
             VerticalVolumeBar(
                 context,
                 modifier = Modifier
-                    .graphicsLayer { alpha = barsAlpha }
                     .placeBar(start = true)
                     .padding(start = 6.dp),
+                awake = { barsAwake },
             )
         }
         if (mode == BrightnessMode.App) {
@@ -323,9 +323,9 @@ fun BrightnessHost(context: ViewContext) {
             VerticalBrightnessBar(
                 context,
                 modifier = Modifier
-                    .graphicsLayer { alpha = barsAlpha }
                     .placeBar(start = false)
                     .padding(end = 6.dp),
+                awake = { barsAwake },
             )
         }
     }
@@ -335,6 +335,7 @@ fun BrightnessHost(context: ViewContext) {
 fun VerticalBrightnessBar(
     context: ViewContext,
     modifier: Modifier = Modifier,
+    awake: () -> Float = { 1f },
 ) {
     val mode by context.core.settings.brightnessMode.flow.collectAsState()
     val appRatio by context.core.settings.appBrightness.flow.collectAsState()
@@ -347,9 +348,11 @@ fun VerticalBrightnessBar(
     }
     val percent = (ratio.coerceIn(0f, 1f) * 100).roundToInt()
 
-    fun applyFromY(y: Float, heightPx: Float) {
-        applyBrightness(context, 1f - (y / heightPx))
-    }
+    // BigCar: taps glide and drags follow the finger, like the volume bar (services/BrightnessGlide.kt).
+    val glide = context.core.brightnessGlide
+    val gliding by glide.goal.collectAsState()
+
+    fun ratioAt(y: Float, heightPx: Float) = (1f - (y / heightPx)).coerceIn(0f, 1f)
 
     val trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
     val fillColor = MaterialTheme.colorScheme.primary
@@ -370,7 +373,9 @@ fun VerticalBrightnessBar(
             if (percent < 30) FaIcons.Moon else FaIcons.Sun,
             contentDescription = null,
             tint = fillColor,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier
+                .idleAlpha(EDGE_BARS_IDLE_LABELS, awake)
+                .size(22.dp),
         )
         BoxWithConstraints(
             modifier = Modifier
@@ -384,19 +389,28 @@ fun VerticalBrightnessBar(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset -> applyFromY(offset.y, heightPx) }
+                    .pointerInput(heightPx) {
+                        detectTapGestures { offset ->
+                            if (ensureCanSetBrightness(context)) glide.glideTo(ratioAt(offset.y, heightPx))
+                        }
                     }
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures { change, _ ->
+                    .pointerInput(heightPx) {
+                        detectVerticalDragGestures(
+                            onDragStart = { offset ->
+                                if (ensureCanSetBrightness(context)) {
+                                    glide.dragStart(ratioAt(offset.y, heightPx))
+                                }
+                            },
+                        ) { change, _ ->
                             change.consume()
-                            applyFromY(change.position.y, heightPx)
+                            glide.dragTo(ratioAt(change.position.y, heightPx))
                         }
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
+                        .idleAlpha(EDGE_BARS_IDLE_TRACK, awake)
                         .width(8.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
@@ -415,6 +429,7 @@ fun VerticalBrightnessBar(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset(y = barHeight * (1f - clamped) - 2.dp)
+                        .idleAlpha(EDGE_BARS_IDLE_MARKER, awake)
                         .width(30.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
@@ -424,24 +439,27 @@ fun VerticalBrightnessBar(
         }
         Text(
             "$percent%",
+            modifier = Modifier.idleAlpha(EDGE_BARS_IDLE_LABELS, awake),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
         )
         // BigCar: with the brightness schedule on, after a manual change an "Auto" chip returns to
         // the level the schedule sets for this time (±1 tolerates Screen mode's 0..255 rounding).
         val target by context.core.brightnessSchedule.target.collectAsState()
-        target?.takeIf { abs(it - percent) > 1 }?.let { level ->
+        // While a change is in progress what counts is where it is going.
+        val settled = gliding?.let { (it * 100).roundToInt() } ?: percent
+        target?.takeIf { abs(it - settled) > 1 }?.let {
             Text(
                 context.core.t.BrightnessAuto,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
+                    .idleAlpha(EDGE_BARS_IDLE_LABELS, awake)
                     .clip(RoundedCornerShape(8.dp))
                     .background(fillColor)
                     .clickable {
-                        // False only in Screen mode without the grant: this opens the grant screen.
-                        if (!context.core.brightnessSchedule.applyNow()) {
-                            applyBrightness(context, level / 100f)
+                        if (ensureCanSetBrightness(context)) {
+                            context.core.brightnessSchedule.applyNow()
                         }
                     }
                     .padding(horizontal = 6.dp, vertical = 4.dp),

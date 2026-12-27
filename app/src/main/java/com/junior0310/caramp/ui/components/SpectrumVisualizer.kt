@@ -206,8 +206,9 @@ fun SpectrumVisualizer(
     val styleSetting by context.core.settings.spectrumStyle.flow.collectAsState()
     val cycle by context.core.settings.spectrumCycle.flow.collectAsState()
     val cycleSeconds by context.core.settings.spectrumCycleSeconds.flow.collectAsState()
-    LaunchedEffect(cycle, cycleSeconds) {
-        if (cycle == SpectrumCycle.PerTime) {
+    // BigCar: paused music also pauses the timed changes; the wait starts over on resume.
+    LaunchedEffect(cycle, cycleSeconds, isPlaying) {
+        if (isPlaying && cycle == SpectrumCycle.PerTime) {
             while (true) {
                 delay(cycleSeconds.coerceAtLeast(1) * 1000L)
                 SpectrumLook.timeTick++
@@ -230,8 +231,8 @@ fun SpectrumVisualizer(
             }
         )
     }
-    LaunchedEffect(random, cycle, cycleSeconds) {
-        if (random && cycle == SpectrumCycle.PerTime) {
+    LaunchedEffect(random, cycle, cycleSeconds, isPlaying) {
+        if (isPlaying && random && cycle == SpectrumCycle.PerTime) {
             while (true) {
                 delay(cycleSeconds.coerceAtLeast(1) * 1000L)
                 SpectrumLook.shuffle()

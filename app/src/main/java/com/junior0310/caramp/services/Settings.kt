@@ -284,13 +284,14 @@ class Settings(private val core: Core) {
     // BigCar: on by default (key renamed so it reaches everyone): look for a new release in the
     // Nextcloud folder on startup.
     val checkForUpdates = BooleanEntry("check_for_updates_v2", true)
-    val fadePlayback = BooleanEntry("fade_playback", false)
+    // BigCar: on by default: volume rises on play (from silence) and falls on pause.
+    val fadePlayback = BooleanEntry("fade_playback", true)
     val requireAudioFocus = BooleanEntry("require_audio_focus", true)
     val ignoreAudioFocusLoss = BooleanEntry("ignore_audio_focus_loss", false)
     val playOnHeadphonesConnect = BooleanEntry("play_on_headphones_connect", false)
     val pauseOnHeadphonesDisconnect = BooleanEntry("pause_on_headphones_disconnect", true)
     val primaryColor = NullableStringEntry("primary_color")
-    val fadePlaybackDuration = FloatEntry("fade_playback_duration", 1f)
+    val fadePlaybackDuration = FloatEntry("fade_playback_duration", 2f)
     // BigCar: only a few tabs on by default so the rail is not crowded (Suggested, Albums and
     // Artists were also on); the user can turn any of them back on in the tab picker.
     val homeTabs = EnumSetEntry(
@@ -474,7 +475,7 @@ class Settings(private val core: Core) {
     val startVolumeEnabled = BooleanEntry("start_volume_enabled", true)
     val startVolume = FloatEntry("start_volume", 0.3f)
 
-    // BigCar: seconds a tap on the volume bar takes to reach the new level; 0 = at once.
+    // BigCar: seconds a tap on the volume or brightness bar takes to reach the new level; 0 = at once.
     val volumeTapDuration = FloatEntry("volume_tap_duration", 2f)
     // BigCar: bass boost strength (0..1000; 0 = off), applied via android.media.audiofx.BassBoost.
     val bassBoost = IntEntry("bass_boost", 0)

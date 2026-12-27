@@ -39,7 +39,7 @@ class RadioFocus(val core: Core) {
                         hasFocus = false
                         restoreVolumeOnFocusGain = core.radio.isPlaying
                         if (!core.settings.ignoreAudioFocusLoss.value) {
-                            core.radio.pause()
+                            core.radio.pauseForFocusLoss()
                         }
                     }
 

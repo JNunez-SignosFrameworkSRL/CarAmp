@@ -62,7 +62,6 @@ class RadioPlayer(val core: Core, val id: String, val uri: Uri) {
         private set
 
     val usable get() = state == State.Prepared
-    val fadePlayback get() = core.settings.fadePlayback.value
     val audioSessionId get() = mediaPlayer?.audioSessionId
     val isPlaying get() = mediaPlayer?.isPlaying == true
 
@@ -184,34 +183,22 @@ class RadioPlayer(val core: Core, val id: String, val uri: Uri) {
         emitPlaybackPosition()
     }
 
-    fun changeVolume(
-        to: Float,
-        forceFade: Boolean = false,
-        onFinish: (Boolean) -> Unit,
-    ) {
+    // BigCar: set the volume now, dropping any fade in progress (which would undo it).
+    fun setVolumeNow(to: Float) {
         fader?.stop()
-        when {
-            to == volume -> onFinish(true)
-            forceFade || fadePlayback -> {
-                val duration = (core.settings.fadePlaybackDuration.value * 1000).toInt()
-                fader = RadioEffects.Fader(
-                    RadioEffects.Fader.Options(volume, to, duration),
-                    onUpdate = {
-                        changeVolumeInstant(it)
-                    },
-                    onFinish = {
-                        onFinish(it)
-                        fader = null
-                    }
-                )
-                fader?.start()
-            }
+        fader = null
+        changeVolumeInstant(to)
+    }
 
-            else -> {
-                changeVolumeInstant(to)
-                onFinish(true)
-            }
+    // BigCar: the user moved the volume: a fade in progress ends at the new level instead.
+    fun setVolumeCeiling(to: Float) {
+        val fading = fader
+        if (fading == null) {
+            changeVolumeInstant(to)
+            return
         }
+        fading.retarget(to)
+        if (volume > to) changeVolumeInstant(to)
     }
 
     fun changeVolumeInstant(to: Float) {
@@ -219,7 +206,8 @@ class RadioPlayer(val core: Core, val id: String, val uri: Uri) {
         mediaPlayer?.setVolume(to)
     }
 
-    // BigCar: fade to [to] over an explicit duration (used by crossfade).
+    // BigCar: fade to [to] over an explicit duration (crossfade, play / pause, duck). [onFinish]
+    // gets false when something else took over the volume before it ended.
     fun changeVolumeOver(to: Float, durationMs: Int, onFinish: (Boolean) -> Unit = {}) {
         fader?.stop()
         if (to == volume || durationMs <= 0) {
@@ -231,8 +219,8 @@ class RadioPlayer(val core: Core, val id: String, val uri: Uri) {
             RadioEffects.Fader.Options(volume, to, durationMs),
             onUpdate = { changeVolumeInstant(it) },
             onFinish = {
-                onFinish(it)
                 fader = null
+                onFinish(it)
             },
         )
         fader?.start()

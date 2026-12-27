@@ -59,6 +59,7 @@ private class VolumeGlide {
 fun VerticalVolumeBar(
     context: ViewContext,
     modifier: Modifier = Modifier,
+    awake: () -> Float = { 1f },
 ) {
     // BigCar: while this phone controls a TV box, the bar shows and sets the TV's volume.
     val localRatio by context.core.settings.appVolume.flow.collectAsState()
@@ -143,7 +144,9 @@ fun VerticalVolumeBar(
             else FaIcons.VolumeUp,
             contentDescription = null,
             tint = fillColor,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier
+                .idleAlpha(EDGE_BARS_IDLE_LABELS, awake)
+                .size(22.dp),
         )
         BoxWithConstraints(
             modifier = Modifier
@@ -173,6 +176,7 @@ fun VerticalVolumeBar(
                 // Translucent full-height track.
                 Box(
                     modifier = Modifier
+                        .idleAlpha(EDGE_BARS_IDLE_TRACK, awake)
                         .width(8.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
@@ -193,6 +197,7 @@ fun VerticalVolumeBar(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset(y = barHeight * (1f - clamped) - 2.dp)
+                        .idleAlpha(EDGE_BARS_IDLE_MARKER, awake)
                         .width(30.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
@@ -202,6 +207,7 @@ fun VerticalVolumeBar(
         }
         Text(
             "$percent%",
+            modifier = Modifier.idleAlpha(EDGE_BARS_IDLE_LABELS, awake),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
         )

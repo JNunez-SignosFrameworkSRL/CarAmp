@@ -65,6 +65,7 @@ class Core(application: Application) : AndroidViewModel(application), Core.Hooks
     // BigCar: the user's list of fixes to do (Nextcloud Pendientes/PendingFixes.md).
     val pendingFixes = PendingFixes(this)
     // BigCar: automatic brightness by time of day.
+    val brightnessGlide = com.junior0310.caramp.services.BrightnessGlide(this)
     val brightnessSchedule = BrightnessSchedule(this)
     val startVolume = StartVolume(this)
     // BigCar: downloads of YouTube / SoundCloud songs into the local library.

@@ -570,3 +570,59 @@ posición del dedo de golpe.
 Publicado en 26.1222.1424.
 
 Commit: 40261de.
+
+## 2026-12-22 — En pausa, el espectro no cambia solo
+
+Con el cambio "por tiempo", la mezcla de Random y el color seguían cambiando con la música en pausa.
+
+- `SpectrumVisualizer.kt`: los dos temporizadores (`timeTick` y la mezcla de Random) solo corren con
+  `isPlaying`. Al reanudar, la espera empieza de cero. El toque sigue cambiando el espectro en pausa.
+
+Publicado en 26.1226.2141 (sin confirmar en un equipo con Random por tiempo).
+
+Commit: pendiente.
+
+## 2026-12-26 — Barras: en reposo solo se apaga la línea
+
+Tras 10 s sin toques toda la barra bajaba al 20%. Ahora cada parte tiene su opacidad en reposo
+(`BrightnessBar.kt`, `Modifier.idleAlpha`), como fracción de la normal. Vale también en pantalla completa.
+
+| Constante               | Parte                         | Valor |
+| ----------------------- | ----------------------------- | ----- |
+| `EDGE_BARS_IDLE_TRACK`  | Línea vertical                | 0.2   |
+| `EDGE_BARS_IDLE_LABELS` | Icono, porcentaje, botón Auto | 0.5   |
+| `EDGE_BARS_IDLE_MARKER` | Indicador de nivel            | 0.8   |
+
+Publicado en 26.1226.2141 (probado en el teléfono).
+
+Commit: pendiente.
+
+## 2026-12-26 — Brillo gradual
+
+`services/BrightnessGlide.kt` (nuevo, `core.brightnessGlide`): el toque, el botón Auto y el horario
+llegan al nivel en `Settings.volumeTapDuration` segundos (el mismo ajuste que el volumen; 0 = de golpe).
+El arrastre funciona como el del volumen (`DRAG_GRAB_RANGE`, 8%). Sirve para los dos modos de brillo; en
+modo Pantalla escribe solo cuando cambia alguno de los 255 niveles del sistema.
+
+Publicado en 26.1226.2141 (probado en el teléfono).
+
+Commit: pendiente.
+
+## 2026-12-26 — Volumen gradual al reproducir y pausar
+
+Se apoya en el fundido que ya existía (`fadePlayback`), ahora activado por defecto y de 2 s
+(`fadePlaybackDuration`).
+
+- Solo sube desde cero si no sonaba nada (`Radio.silent`), no en cada cambio de canción. Al cambiar de
+  canción la anterior se corta al instante.
+- Al pausar, la app figura en pausa enseguida (`Radio.pausing`) mientras el sonido baja; `finishPause`
+  detiene el reproductor. Reproducir en ese momento vuelve a subir desde donde estaba.
+- Si la canción termina durante la bajada, queda en pausa en la siguiente.
+- Mover el volumen durante la subida cambia la meta (`Fader.retarget`); antes el fundido lo pisaba.
+- El fundido terminaba un paso por debajo del nivel elegido; ahora llega exacto.
+- Si otra app toma el audio (una llamada), la pausa es inmediata. La atenuación por avisos de voz dura
+  siempre 300 ms (`DUCK_FADE_MS`) y nunca sube el volumen.
+
+Publicado en 26.1226.2141 (probado en el teléfono).
+
+Commit: pendiente.

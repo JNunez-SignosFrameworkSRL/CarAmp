@@ -1,8 +1,6 @@
 package com.junior0310.caramp.services
 
 import com.junior0310.caramp.Core
-import com.junior0310.caramp.ui.components.BrightnessMode
-import com.junior0310.caramp.ui.components.writeSystemBrightness
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,14 +85,8 @@ class BrightnessSchedule(private val core: Core) {
         // Date + time + level: a new day, another time or an edited level apply again.
         val key = "$at@${slot.level}"
         if (!force && settings.brightnessScheduleApplied.value == key) return false
-        val ratio = slot.level / 100f
-        val applied = when (settings.brightnessMode.value) {
-            BrightnessMode.App -> {
-                settings.appBrightness.setValue(ratio)
-                true
-            }
-            BrightnessMode.Screen -> writeSystemBrightness(core.applicationContext, ratio)
-        }
+        // BigCar: gradual, like a tap on the bar.
+        val applied = core.brightnessGlide.glideTo(slot.level / 100f)
         if (applied) settings.brightnessScheduleApplied.setValue(key)
         return applied
     }

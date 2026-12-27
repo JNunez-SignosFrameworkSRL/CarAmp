@@ -3,6 +3,12 @@
 # Formato: una línea con solo la versión (YY.MDD.HHMM) y debajo sus cambios, uno por línea con "- ".
 # La más nueva arriba. Las líneas que empiezan con "#" no se muestran.
 
+26.1226.2141
+- Al reproducir desde el silencio, el volumen sube de a poco hasta el nivel elegido; al pausar, baja de a poco. Dura 2 segundos y se ajusta (o se apaga) en Configuración → Reproductor → "Volumen gradual al reproducir y pausar". Entre canciones no se aplica.
+- El brillo también cambia de a poco al tocar la barra, con el botón Auto y con el horario, en el mismo tiempo que el volumen.
+- Barras de volumen y brillo: sin tocar la pantalla ahora solo se apaga la línea vertical. El icono y el porcentaje quedan al 50% y el indicador de nivel al 80%.
+- Con la música en pausa, el espectro ya no sigue cambiando solo cada X tiempo. Al reanudar, continúa.
+
 26.1222.1424
 - Corregido: a veces el volumen cambiaba de golpe al tocar la barra (si el dedo se deslizaba un poco contaba como arrastre). Ahora también llega de a poco; arrastrar desde el nivel actual sigue siendo inmediato.
 - Al pasar a pantalla completa y volver, el espectro sigue siendo el mismo (con Random, y con el cambio de color por tiempo).

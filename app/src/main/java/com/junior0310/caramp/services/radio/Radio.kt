@@ -64,7 +64,16 @@ class Radio(private val core: Core) : Core.Hooks {
     private var nextPlayer: RadioPlayer? = null
     // BigCar: crossfade state.
     private var crossfading = false
-    private var skipNextFadeIn = false
+
+    // BigCar: nothing was sounding before the next start (paused, stopped or just opened): it fades in.
+    private var silent = true
+
+    // BigCar: fading out after a pause; it already counts as paused.
+    @Volatile
+    private var pausing = false
+    private var afterPause: (() -> Unit)? = null
+    private val fadeMs get() = (core.settings.fadePlaybackDuration.value * 1000).toInt()
+
     // BigCar: silence-trim bounds for the CURRENT song (null = unknown / no trim yet).
     private var currentBounds: SilenceScanner.Bounds? = null
     private val skipSilence get() = core.settings.skipSilence.value
@@ -74,7 +83,7 @@ class Radio(private val core: Core) : Core.Hooks {
     private val remote get() = core.remoteClient
     private val casting get() = remote.isCasting
     val hasPlayer get() = if (casting) remote.boxLoaded else player?.usable == true
-    val isPlaying get() = if (casting) remote.boxPlaying else player?.isPlaying == true
+    val isPlaying get() = if (casting) remote.boxPlaying else !pausing && player?.isPlaying == true
     val currentPlaybackPosition get() = if (casting) remote.boxPosition() else player?.playbackPosition
     val currentSpeed get() = player?.speed ?: RadioPlayer.DEFAULT_SPEED
     val currentPitch get() = player?.pitch ?: RadioPlayer.DEFAULT_PITCH
@@ -156,6 +165,8 @@ class Radio(private val core: Core) : Core.Hooks {
                 player?.setVideoSurface(videoSurface)
                 if (options.autostart) {
                     start()
+                } else {
+                    silent = true
                 }
             }
             attachPlaybackListeners(player!!)
@@ -236,6 +247,7 @@ class Radio(private val core: Core) : Core.Hooks {
         currentBounds = null
         _videoSize.value = 0 to 0
         focus.abandonFocus()
+        silent = true
     }
 
     fun resume() {
@@ -252,16 +264,21 @@ class Radio(private val core: Core) : Core.Hooks {
             if (core.settings.requireAudioFocus.value && !hasFocus) {
                 return
             }
-            if (skipNextFadeIn) {
-                // BigCar: crossfade already ramped this player up — don't fade again (would dip).
-                skipNextFadeIn = false
-                it.changeVolumeInstant(appVolume)
+            // BigCar: fade in only when nothing was sounding (not between songs), up to the user's app
+            // volume. Play during the fade-out of a pause turns it around from where it is.
+            val resuming = pausing
+            pausing = false
+            afterPause = null
+            if (core.settings.fadePlayback.value && (silent || resuming)) {
+                if (!resuming) it.setVolumeNow(RadioPlayer.MIN_VOLUME)
+                it.changeVolumeOver(appVolume, fadeMs)
             } else {
-                if (it.fadePlayback) {
-                    it.changeVolumeInstant(RadioPlayer.MIN_VOLUME)
-                }
-                // BigCar: fade in to the user's app volume, not always full.
-                it.changeVolume(appVolume) {}
+                it.setVolumeNow(appVolume)
+            }
+            silent = false
+            if (resuming && it.isPlaying) {
+                onUpdate.dispatch(Events.Player.Resumed)
+                return
             }
             // BigCar: read before start(), which sets hasPlayedOnce; checked after it, Started was
             // never dispatched (every start looked like a resume).
@@ -278,7 +295,15 @@ class Radio(private val core: Core) : Core.Hooks {
 
     fun pause() = pause {}
 
-    private fun pause(forceFade: Boolean = false, onFinish: () -> Unit) {
+    // BigCar: no fade: another app took the sound (a call), it must not play over it.
+    fun pauseForFocusLoss() = pause(fade = false) {}
+
+    // BigCar: with the fade the song keeps sounding for a moment, but it counts as paused right away
+    // (buttons, notification, spectrum); finishPause() stops it for real.
+    private fun pause(
+        fade: Boolean = core.settings.fadePlayback.value,
+        onFinish: () -> Unit,
+    ) {
         if (casting) {
             remote.castCommand(RemoteCommand.PAUSE)
             onFinish()
@@ -288,16 +313,36 @@ class Radio(private val core: Core) : Core.Hooks {
             if (!it.isPlaying) {
                 return@let
             }
-            it.changeVolume(
-                to = RadioPlayer.MIN_VOLUME,
-                forceFade = forceFade,
-            ) { _ ->
-                it.pause()
-                focus.abandonFocus()
+            val previous = afterPause
+            afterPause = {
+                previous?.invoke()
                 onFinish()
-                onUpdate.dispatch(Events.Player.Paused)
+            }
+            if (pausing && fade) return@let
+            pausing = true
+            if (!fade) {
+                it.setVolumeNow(RadioPlayer.MIN_VOLUME)
+                finishPause(it)
+                return@let
+            }
+            onUpdate.dispatch(Events.Player.Paused)
+            it.changeVolumeOver(RadioPlayer.MIN_VOLUME, fadeMs) { completed ->
+                // On the main thread, like play / resume: whichever comes first wins.
+                if (completed) core.viewModelScope.launch { finishPause(it) }
             }
         }
+    }
+
+    private fun finishPause(p: RadioPlayer) {
+        if (player !== p || !pausing) return
+        p.pause()
+        pausing = false
+        silent = true
+        focus.abandonFocus()
+        val then = afterPause
+        afterPause = null
+        then?.invoke()
+        onUpdate.dispatch(Events.Player.Paused)
     }
 
     fun pauseInstant() {
@@ -306,7 +351,11 @@ class Radio(private val core: Core) : Core.Hooks {
             return
         }
         player?.let {
+            it.setVolumeNow(RadioPlayer.MIN_VOLUME)
             it.pause()
+            pausing = false
+            afterPause = null
+            silent = true
             onUpdate.dispatch(Events.Player.Paused)
         }
     }
@@ -315,6 +364,7 @@ class Radio(private val core: Core) : Core.Hooks {
         // BigCar: controller mode: a new queue is coming (playQueue stops first); the next play casts.
         if (casting) remote.forgetBoxLoaded()
         stopCurrentSong()
+        if (ended) silent = true
         queue.reset()
         clearSleepTimer()
         persistedSpeed = RadioPlayer.DEFAULT_SPEED
@@ -402,13 +452,13 @@ class Radio(private val core: Core) : Core.Hooks {
 
     fun duck() {
         player?.let {
-            it.changeVolume(RadioPlayer.DUCK_VOLUME) {}
+            it.changeVolumeOver(minOf(RadioPlayer.DUCK_VOLUME, appVolume), DUCK_FADE_MS)
         }
     }
 
     fun restoreVolume() {
         player?.let {
-            it.changeVolume(appVolume) {}
+            it.changeVolumeOver(appVolume, DUCK_FADE_MS)
         }
     }
 
@@ -423,7 +473,8 @@ class Radio(private val core: Core) : Core.Hooks {
             return
         }
         core.settings.appVolume.setValue(v)
-        player?.changeVolumeInstant(v)
+        // Not while a pause fades out: it would bring the sound back.
+        if (!pausing) player?.setVolumeCeiling(v)
     }
 
     // BigCar: bass boost strength (0..1000), persisted + applied to the current session.
@@ -496,7 +547,7 @@ class Radio(private val core: Core) : Core.Hooks {
     // BigCar: when playback reaches the last real audio (trailing silence begins), advance early.
     // Crossfade handles its own trailing trim via effectiveEndMs, so skip when crossfade is active.
     private fun maybeSkipTrailingSilence(pos: RadioPlayer.PlaybackPosition) {
-        if (crossfading) return
+        if (crossfading || pausing) return
         if (!skipSilence) return
         if (core.settings.crossfade.value) return
         if (queue.currentLoopMode == RadioQueue.LoopMode.Song) return
@@ -542,7 +593,7 @@ class Radio(private val core: Core) : Core.Hooks {
     // longer re-enters play()) and fades out, then self-destroys. This makes the hand-off seamless —
     // the blended next track just keeps playing instead of stopping and reloading from scratch.
     private fun maybeCrossfade(pos: RadioPlayer.PlaybackPosition) {
-        if (crossfading) return
+        if (crossfading || pausing) return
         if (!core.settings.crossfade.value) return
         if (queue.currentLoopMode == RadioQueue.LoopMode.Song) return
         val old = player ?: return
@@ -629,7 +680,7 @@ class Radio(private val core: Core) : Core.Hooks {
             kotlin.concurrent.timerTask {
                 val shouldQuit = sleepTimer?.quitOnEnd ?: quitOnEnd
                 clearSleepTimer()
-                pause(forceFade = true) {
+                pause(fade = true) {
                     if (shouldQuit) {
                         core.closeApp?.invoke()
                     }
@@ -660,16 +711,19 @@ class Radio(private val core: Core) : Core.Hooks {
     }
 
     private fun stopCurrentSong() {
+        if (pausing) silent = true
+        pausing = false
+        afterPause = null
         player?.let {
             player = null
             it.setOnPlaybackPositionListener {}
             // BigCar: release the video surface right away so the next player can take it while
             // this one fades out (see maybeCrossfade).
             it.setVideoSurface(null)
-            it.changeVolume(RadioPlayer.MIN_VOLUME) { _ ->
-                it.stop()
-                onUpdate.dispatch(Events.Player.Stopped)
-            }
+            // BigCar: at once: the play / pause fade is not for changing songs.
+            it.setVolumeNow(RadioPlayer.MIN_VOLUME)
+            it.stop()
+            onUpdate.dispatch(Events.Player.Stopped)
         }
     }
 
@@ -679,8 +733,12 @@ class Radio(private val core: Core) : Core.Hooks {
     }
 
     private fun onSongFinish(source: SongFinishSource) {
+        // BigCar: the song ended while a pause was fading out: stay paused on the next one.
+        val paused = pausing
+        val then = afterPause
         stopCurrentSong()
         if (queue.isEmpty()) {
+            silent = true
             queue.currentSongIndex = -1
             return
         }
@@ -689,7 +747,8 @@ class Radio(private val core: Core) : Core.Hooks {
             autostart = false
             setPauseOnCurrentSongEnd(false)
         }
-        play(PlayOptions(nextSongIndex, autostart = autostart))
+        play(PlayOptions(nextSongIndex, autostart = autostart && !paused))
+        if (paused) then?.invoke()
     }
 
     private fun getNextSong(source: SongFinishSource): Pair<Int, Boolean> {
@@ -828,3 +887,4 @@ class Radio(private val core: Core) : Core.Hooks {
 }
 
 private const val SAVE_QUEUE_DELAY_MS = 1000L
+private const val DUCK_FADE_MS = 300
