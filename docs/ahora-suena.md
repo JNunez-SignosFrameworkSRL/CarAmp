@@ -580,7 +580,7 @@ Con el cambio "por tiempo", la mezcla de Random y el color seguían cambiando co
 
 Publicado en 26.1226.2141 (sin confirmar en un equipo con Random por tiempo).
 
-Commit: pendiente.
+Commit: 32c2d88.
 
 ## 2026-12-26 — Barras: en reposo solo se apaga la línea
 
@@ -595,7 +595,7 @@ Tras 10 s sin toques toda la barra bajaba al 20%. Ahora cada parte tiene su opac
 
 Publicado en 26.1226.2141 (probado en el teléfono).
 
-Commit: pendiente.
+Commit: 32c2d88.
 
 ## 2026-12-26 — Brillo gradual
 
@@ -606,7 +606,7 @@ modo Pantalla escribe solo cuando cambia alguno de los 255 niveles del sistema.
 
 Publicado en 26.1226.2141 (probado en el teléfono).
 
-Commit: pendiente.
+Commit: 32c2d88.
 
 ## 2026-12-26 — Volumen gradual al reproducir y pausar
 
@@ -625,4 +625,4 @@ Se apoya en el fundido que ya existía (`fadePlayback`), ahora activado por defe
 
 Publicado en 26.1226.2141 (probado en el teléfono).
 
-Commit: pendiente.
+Commit: 32c2d88.
