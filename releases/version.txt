@@ -3,7 +3,7 @@
 # Formato: una línea con solo la versión (YY.MDD.HHMM) y debajo sus cambios, uno por línea con "- ".
 # La más nueva arriba. Las líneas que empiezan con "#" no se muestran.
 
-# PRÓXIMA VERSIÓN
+26.1228.1749
 - Corregido: el espectro podía seguir moviéndose sin que sonara nada (una canción o emisora esperando datos, el volumen de la app en 0 o un silencio de la canción). Ahora baja a cero.
 
 26.1226.2141

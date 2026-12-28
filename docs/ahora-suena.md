@@ -640,6 +640,6 @@ se dibujaba alto.
   medición se ignora (`levelMeterWorks`) para no dejarlo sin espectro.
 - El volumen multimedia del sistema en 0 no se tiene en cuenta: en el auto no controla el sonido real.
 
-Pendiente de probar en un equipo y de publicar.
+Publicado en 26.1228.1749 (sin probar en un equipo).
 
 Commit: c043c4c.
