@@ -642,4 +642,4 @@ se dibujaba alto.
 
 Pendiente de probar en un equipo y de publicar.
 
-Commit: pendiente.
+Commit: c043c4c.
