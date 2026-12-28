@@ -626,3 +626,20 @@ Se apoya en el fundido que ya existía (`fadePlayback`), ahora activado por defe
 Publicado en 26.1226.2141 (probado en el teléfono).
 
 Commit: 32c2d88.
+
+## 2026-12-28 — El espectro solo se mueve si suena algo
+
+YouTube, SoundCloud y las emisoras figuran como "reproduciendo" mientras esperan datos, y el espectro
+seguía con la última captura. Además Android amplía la captura a todo el rango, así que un casi silencio
+se dibujaba alto.
+
+- `RadioEngine.isSounding` / `Radio.isSounding`: falso mientras se esperan datos o con el volumen de la
+  app en 0. `isPlaying` no cambia (los botones siguen igual).
+- `SpectrumVisualizer.kt`: descarta capturas de más de 400 ms (`CAPTURE_STALE_NANOS`) y trata como
+  silencio un pico menor a -65 dB (`SILENCE_PEAK_MB`). Si un equipo nunca informa un nivel real, esa
+  medición se ignora (`levelMeterWorks`) para no dejarlo sin espectro.
+- El volumen multimedia del sistema en 0 no se tiene en cuenta: en el auto no controla el sonido real.
+
+Pendiente de probar en un equipo y de publicar.
+
+Commit: pendiente.

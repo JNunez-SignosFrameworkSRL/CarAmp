@@ -46,6 +46,16 @@ const val SPECTRUM_BAR_COUNT_DEFAULT = 48
 const val SPECTRUM_BAR_COUNT_MIN = 8
 const val SPECTRUM_BAR_COUNT_MAX = 96
 
+// BigCar: a capture older than this is old sound: some devices stop sending them, others repeat the last.
+private const val CAPTURE_STALE_NANOS = 400_000_000L
+
+// BigCar: peak level (millibels; 0 = full scale) under which it counts as silence. The FFT is scaled up to
+// use its whole range, so without this near-silence draws tall bars.
+private const val SILENCE_PEAK_MB = -6500
+
+/** BigCar: true once this device has reported a real level; one that never does is not trusted. */
+private var levelMeterWorks = false
+
 /**
  * BigCar: real-time output-mix spectrum, Poweramp-style. Taps the global audio session (0) with
  * [Visualizer], reduces the FFT to [BAR_COUNT] log-spaced bars, and draws them on a [Canvas] with
@@ -97,6 +107,8 @@ fun SpectrumVisualizer(
     // Latest raw FFT bytes, written by the (background) capture callback. Kept independent of barCount
     // so changing the bar count does NOT re-attach the Visualizer (which caused flicker).
     val fftHolder = remember { arrayOfNulls<ByteArray>(1) }
+    // When that capture arrived (System.nanoTime).
+    val fftAt = remember { LongArray(1) }
     // Smoothed bar heights we actually draw (re-sized only when barCount changes).
     var bars by remember(dataCount) { mutableStateOf(FloatArray(dataCount)) }
 
@@ -125,6 +137,20 @@ fun SpectrumVisualizer(
                     val v = Visualizer(sessionId)
                     try {
                         v.captureSize = Visualizer.getCaptureSizeRange()[1]
+                        val metered = v.setMeasurementMode(Visualizer.MEASUREMENT_MODE_PEAK_RMS) ==
+                            Visualizer.SUCCESS
+                        val level = Visualizer.MeasurementPeakRms()
+                        fun isSilence(vz: Visualizer): Boolean {
+                            if (!metered) return false
+                            return try {
+                                if (vz.getMeasurementPeakRms(level) != Visualizer.SUCCESS) return false
+                                val silent = level.mPeak < SILENCE_PEAK_MB
+                                if (!silent) levelMeterWorks = true
+                                silent && levelMeterWorks
+                            } catch (_: Throwable) {
+                                false
+                            }
+                        }
                         v.setDataCaptureListener(
                             object : Visualizer.OnDataCaptureListener {
                                 override fun onWaveFormDataCapture(
@@ -134,7 +160,9 @@ fun SpectrumVisualizer(
                                 override fun onFftDataCapture(
                                     vz: Visualizer?, fft: ByteArray?, samplingRate: Int,
                                 ) {
-                                    if (fft != null) fftHolder[0] = fft.copyOf()
+                                    if (vz == null || fft == null) return
+                                    fftHolder[0] = if (isSilence(vz)) null else fft.copyOf()
+                                    fftAt[0] = System.nanoTime()
                                 }
                             },
                             Visualizer.getMaxCaptureRate(),
@@ -173,7 +201,10 @@ fun SpectrumVisualizer(
         while (true) {
             withFrameNanos {
                 val gain = context.core.settings.spectrumGain.value.coerceIn(0.25f, 4f)
-                val fft = fftHolder[0]
+                // BigCar: only what is sounding now: old captures and streams waiting for data draw nothing.
+                val fft = fftHolder[0]?.takeIf {
+                    System.nanoTime() - fftAt[0] < CAPTURE_STALE_NANOS && context.core.radio.isSounding
+                }
                 if (isPlaying && hasPermission && fft != null) {
                     computeBars(fft, target)
                 } else {

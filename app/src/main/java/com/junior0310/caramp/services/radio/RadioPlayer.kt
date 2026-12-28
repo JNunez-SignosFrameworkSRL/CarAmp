@@ -65,6 +65,9 @@ class RadioPlayer(val core: Core, val id: String, val uri: Uri) {
     val audioSessionId get() = mediaPlayer?.audioSessionId
     val isPlaying get() = mediaPlayer?.isPlaying == true
 
+    // BigCar: audio is really coming out (only meaningful while playing): not buffering, not at zero.
+    val isSounding get() = volume > MIN_VOLUME && mediaPlayer?.isSounding == true
+
     // BigCar: video visualization — render the (video-file) picture to a surface.
     val videoWidth get() = try { mediaPlayer?.videoWidth ?: 0 } catch (_: Throwable) { 0 }
     val videoHeight get() = try { mediaPlayer?.videoHeight ?: 0 } catch (_: Throwable) { 0 }

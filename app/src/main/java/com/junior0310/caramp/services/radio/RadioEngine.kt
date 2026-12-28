@@ -51,6 +51,9 @@ interface RadioEngine {
 
     val audioSessionId: Int
     val isPlaying: Boolean
+
+    /** BigCar: false while playing but waiting for data (streams): nothing sounds. Cheap to read. */
+    val isSounding: Boolean get() = true
     val currentPosition: Int
     val duration: Int
 
@@ -223,6 +226,10 @@ class NewPipeEngine(
 
     // Same meaning as MediaPlayer.isPlaying: started and not paused, even while buffering.
     override val isPlaying get() = wantsPlay && !ended
+
+    @Volatile
+    override var isSounding = false
+        private set
     override val currentPosition get() = position
     override val bufferedPosition get() = buffered
     override val duration get() = durationMs
@@ -237,6 +244,10 @@ class NewPipeEngine(
     }
 
     private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            isSounding = isPlaying
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             refresh()
             when (playbackState) {
@@ -552,6 +563,10 @@ class StreamEngine(
             .generateAudioSessionId()
 
     override val isPlaying get() = wantsPlay
+
+    @Volatile
+    override var isSounding = false
+        private set
     override val currentPosition get() = position
     override val duration get() = 0
     override val videoWidth get() = 0
@@ -565,6 +580,10 @@ class StreamEngine(
     }
 
     private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            isSounding = isPlaying
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
                 Player.STATE_READY -> {

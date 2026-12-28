@@ -84,6 +84,9 @@ class Radio(private val core: Core) : Core.Hooks {
     private val casting get() = remote.isCasting
     val hasPlayer get() = if (casting) remote.boxLoaded else player?.usable == true
     val isPlaying get() = if (casting) remote.boxPlaying else !pausing && player?.isPlaying == true
+
+    /** BigCar: false when playing but silent (stream waiting for data, app volume at 0). */
+    val isSounding get() = !casting && player?.isSounding == true
     val currentPlaybackPosition get() = if (casting) remote.boxPosition() else player?.playbackPosition
     val currentSpeed get() = player?.speed ?: RadioPlayer.DEFAULT_SPEED
     val currentPitch get() = player?.pitch ?: RadioPlayer.DEFAULT_PITCH
